@@ -27,8 +27,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -64,9 +66,11 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.trove.journal.R
 import com.trove.journal.TroveApplication
+import com.trove.journal.data.models.AvatarOption
 import com.trove.journal.ui.backup.GoogleDriveBackupScreen
 import com.trove.journal.ui.calendar.CalendarInsightsScreen
 import com.trove.journal.ui.composer.NewEntryScreen
@@ -96,6 +100,7 @@ fun TroveNavHost(
 
     val displayName by app.preferencesRepository.displayName.collectAsState(initial = "You")
     val intention by app.preferencesRepository.personalIntention.collectAsState(initial = "Mindful • Curious • Growing")
+    val selectedAvatar by app.preferencesRepository.selectedAvatar.collectAsState(initial = "avatar_bunny")
 
     val showBottomBar = currentRoute in listOf(
         Screen.Home.route,
@@ -168,19 +173,31 @@ fun TroveNavHost(
                                 .clickable { navigateFromDrawer(Screen.Me.route) }
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            Column {
-                                Text(
-                                    text = displayName,
-                                    fontFamily = LoraFontFamily,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.textPrimary
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Image(
+                                    painter = painterResource(id = AvatarOption.getDrawable(selectedAvatar)),
+                                    contentDescription = "Avatar",
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape),
+                                    contentScale = ContentScale.Crop
                                 )
-                                Text(
-                                    text = intention,
-                                    fontSize = 10.sp,
-                                    color = colors.textSecondary
-                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = displayName,
+                                        fontFamily = LoraFontFamily,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = intention,
+                                        fontSize = 10.sp,
+                                        color = colors.textSecondary,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
 

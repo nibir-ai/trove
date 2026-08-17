@@ -95,6 +95,7 @@ import com.trove.journal.R
 import com.trove.journal.backup.GoogleDriveManager
 import com.trove.journal.backup.RestoreService
 import com.trove.journal.data.local.PreferencesRepository
+import com.trove.journal.data.models.AvatarOption
 import com.trove.journal.ui.auth.BiometricAuthHelper
 import com.trove.journal.ui.theme.LoraFontFamily
 import com.trove.journal.ui.theme.SansFontFamily
@@ -106,6 +107,7 @@ enum class OnboardingPhase {
     VISUAL_STORY,
     QUIZ_NAME,
     QUIZ_AGE,
+    QUIZ_AVATAR,
     QUIZ_EMOTIONS,
     QUIZ_BIO_PREVIEW
 }
@@ -134,6 +136,7 @@ fun OnboardingScreen(
     // Quiz user answers
     var userName by remember { mutableStateOf("") }
     var userAge by remember { mutableStateOf("") }
+    var selectedAvatar by remember { mutableStateOf("avatar_bunny") }
     var selectedFocus by remember { mutableStateOf("Finding inner peace") }
     var selectedGoal by remember { mutableStateOf("Calmer mindset") }
     var selectedRhythm by remember { mutableStateOf("Cozy evenings") }
@@ -504,7 +507,7 @@ fun OnboardingScreen(
 
                 OnboardingPhase.QUIZ_NAME -> {
                     QuizScreenLayout(
-                        stepIndicator = "1 of 3",
+                        stepIndicator = "1 of 4",
                         icon = Icons.Outlined.Person,
                         title = "What should we call you?",
                         subtitle = "Trove greets you personally each morning and evening.",
@@ -569,7 +572,7 @@ fun OnboardingScreen(
 
                 OnboardingPhase.QUIZ_AGE -> {
                     QuizScreenLayout(
-                        stepIndicator = "2 of 3",
+                        stepIndicator = "2 of 4",
                         icon = Icons.Outlined.Schedule,
                         title = "What stage of life are you in?",
                         subtitle = "Helps personalize your reflective quotes and journal bio.",
@@ -587,7 +590,7 @@ fun OnboardingScreen(
                             keyboardActions = KeyboardActions(
                                 onDone = {
                                     keyboardController?.hide()
-                                    currentPhase = OnboardingPhase.QUIZ_EMOTIONS
+                                    currentPhase = OnboardingPhase.QUIZ_AVATAR
                                 }
                             ),
                             colors = TextFieldDefaults.colors(
@@ -639,7 +642,7 @@ fun OnboardingScreen(
                             onClick = {
                                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 keyboardController?.hide()
-                                currentPhase = OnboardingPhase.QUIZ_EMOTIONS
+                                currentPhase = OnboardingPhase.QUIZ_AVATAR
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF6B7E66),
@@ -660,13 +663,123 @@ fun OnboardingScreen(
                     }
                 }
 
+                OnboardingPhase.QUIZ_AVATAR -> {
+                    QuizScreenLayout(
+                        stepIndicator = "3 of 4",
+                        icon = Icons.Outlined.Spa,
+                        title = "Choose your avatar",
+                        subtitle = "Pick a cozy companion to represent your journaling sanctuary.",
+                        onBack = { currentPhase = OnboardingPhase.QUIZ_AGE }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            val avatarList = AvatarOption.ALL
+
+                            for (row in avatarList.chunked(2)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    for (avatar in row) {
+                                        val isSelected = selectedAvatar == avatar.key
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(20.dp))
+                                                .background(if (isSelected) Color(0xFF6B7E66).copy(alpha = 0.12f) else Color.White)
+                                                .border(
+                                                    width = if (isSelected) 2.dp else 1.dp,
+                                                    color = if (isSelected) Color(0xFF6B7E66) else Color(0xFFE5DECE),
+                                                    shape = RoundedCornerShape(20.dp)
+                                                )
+                                                .clickable {
+                                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                                    selectedAvatar = avatar.key
+                                                }
+                                                .padding(vertical = 14.dp, horizontal = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(68.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(0xFFF4EDE4))
+                                                        .border(
+                                                            width = if (isSelected) 2.dp else 0.dp,
+                                                            color = if (isSelected) Color(0xFF6B7E66) else Color.Transparent,
+                                                            shape = CircleShape
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Image(
+                                                        painter = painterResource(id = avatar.drawableRes),
+                                                        contentDescription = avatar.title,
+                                                        modifier = Modifier
+                                                            .size(56.dp)
+                                                            .clip(CircleShape),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                }
+
+                                                Spacer(modifier = Modifier.height(8.dp))
+
+                                                Text(
+                                                    text = avatar.title,
+                                                    fontFamily = SansFontFamily,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSelected) Color(0xFF435240) else Color(0xFF2C2523)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Button(
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    currentPhase = OnboardingPhase.QUIZ_EMOTIONS
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF6B7E66),
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(22.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                            ) {
+                                Text(
+                                    text = "Continue",
+                                    fontFamily = SansFontFamily,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+                    }
+                }
+
                 OnboardingPhase.QUIZ_EMOTIONS -> {
                     QuizScreenLayout(
-                        stepIndicator = "3 of 3",
+                        stepIndicator = "4 of 4",
                         icon = Icons.Outlined.Psychology,
                         title = "Your Mindful Intentions",
                         subtitle = "Select what resonates most with your current headspace.",
-                        onBack = { currentPhase = OnboardingPhase.QUIZ_AGE }
+                        onBack = { currentPhase = OnboardingPhase.QUIZ_AVATAR }
                     ) {
                         Column(
                             modifier = Modifier
@@ -868,17 +981,19 @@ fun OnboardingScreen(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Box(
                                         modifier = Modifier
-                                            .size(64.dp)
+                                            .size(76.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFF6B7E66).copy(alpha = 0.15f)),
+                                            .background(Color(0xFFF4EDE4))
+                                            .border(2.dp, Color(0xFF6B7E66), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(
-                                            text = userName.take(1).uppercase().ifBlank { "T" },
-                                            fontFamily = LoraFontFamily,
-                                            fontSize = 28.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF6B7E66)
+                                        Image(
+                                            painter = painterResource(id = AvatarOption.getDrawable(selectedAvatar)),
+                                            contentDescription = "Chosen Avatar",
+                                            modifier = Modifier
+                                                .size(64.dp)
+                                                .clip(CircleShape),
+                                            contentScale = ContentScale.Crop
                                         )
                                     }
 
@@ -950,11 +1065,12 @@ fun OnboardingScreen(
                             Button(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                    // Save name and customized bio to preferences
+                                    // Save name, customized bio, and chosen avatar to preferences
                                     scope.launch {
                                         preferencesRepository.updateProfile(
                                             name = userName.trim().ifBlank { "You" },
-                                            intention = generatedBio.trim()
+                                            intention = generatedBio.trim().ifBlank { "Mindful • Curious • Growing" },
+                                            avatar = selectedAvatar
                                         )
                                     }
                                     showRestoreSheet = true

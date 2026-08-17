@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +57,7 @@ import com.trove.journal.R
 import com.trove.journal.data.local.JournalRepository
 import com.trove.journal.data.local.MoodRepository
 import com.trove.journal.data.local.PreferencesRepository
+import com.trove.journal.data.models.AvatarOption
 import com.trove.journal.data.models.MoodType
 import com.trove.journal.ui.components.TroveCard
 import com.trove.journal.ui.components.TroveTopBar
@@ -75,12 +78,13 @@ fun ProfileScreen(
     onNavigateToDetail: (String) -> Unit
 ) {
     val colors = LocalTroveColors.current
-    val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
 
     val displayName by preferencesRepository.displayName.collectAsState(initial = "You")
     val intention by preferencesRepository.personalIntention.collectAsState(initial = "Mindful • Curious • Growing")
     val memberSince by preferencesRepository.memberSince.collectAsState(initial = "May 2025")
+    val selectedAvatar by preferencesRepository.selectedAvatar.collectAsState(initial = "avatar_bunny")
 
     val entries by journalRepository.entries.collectAsState()
     val moodHistory by moodRepository.moodHistory.collectAsState()
@@ -98,6 +102,7 @@ fun ProfileScreen(
     var showEditProfileDialog by remember { mutableStateOf(false) }
     var editNameInput by remember { mutableStateOf("") }
     var editIntentionInput by remember { mutableStateOf("") }
+    var editAvatarInput by remember { mutableStateOf("avatar_bunny") }
 
     // Real Dynamic Emotional Wave data (from actual recorded mood history)
     val today = LocalDate.now()
@@ -169,16 +174,19 @@ fun ProfileScreen(
                         // Profile Avatar with botanical ring
                         Box(
                             modifier = Modifier
-                                .size(64.dp)
+                                .size(68.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(colors.surfaceVariant)
                                 .border(width = 1.5.dp, color = colors.sage.copy(alpha = 0.5f), shape = RoundedCornerShape(20.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
-                                painter = painterResource(id = R.drawable.ic_profile),
+                                painter = painterResource(id = AvatarOption.getDrawable(selectedAvatar)),
                                 contentDescription = "Profile Avatar",
-                                modifier = Modifier.size(38.dp)
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clip(CircleShape),
+                                contentScale = ContentScale.Crop
                             )
                         }
 
@@ -219,6 +227,7 @@ fun ProfileScreen(
                             .clickable {
                                 editNameInput = displayName
                                 editIntentionInput = intention
+                                editAvatarInput = selectedAvatar
                                 showEditProfileDialog = true
                             },
                         contentAlignment = Alignment.Center
@@ -605,7 +614,7 @@ fun ProfileScreen(
             onDismissRequest = { showEditProfileDialog = false },
             title = { Text("Edit Profile", fontFamily = LoraFontFamily) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextField(
                         value = editNameInput,
                         onValueChange = { editNameInput = it },
@@ -618,6 +627,47 @@ fun ProfileScreen(
                         label = { Text("Personal Intention") },
                         singleLine = true
                     )
+
+                    Text(
+                        text = "Companion Avatar",
+                        fontFamily = SansFontFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.textSecondary
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AvatarOption.ALL.forEach { avatar ->
+                            val isSelected = editAvatarInput == avatar.key
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isSelected) colors.sage.copy(alpha = 0.2f) else colors.surfaceVariant)
+                                    .border(
+                                        width = if (isSelected) 2.dp else 1.dp,
+                                        color = if (isSelected) colors.sage else colors.border,
+                                        shape = CircleShape
+                                    )
+                                    .clickable { editAvatarInput = avatar.key },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = avatar.drawableRes),
+                                    contentDescription = avatar.title,
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -626,7 +676,8 @@ fun ProfileScreen(
                         scope.launch {
                             preferencesRepository.updateProfile(
                                 name = editNameInput.ifBlank { "You" },
-                                intention = editIntentionInput.ifBlank { "Mindful • Curious • Growing" }
+                                intention = editIntentionInput.ifBlank { "Mindful • Curious • Growing" },
+                                avatar = editAvatarInput
                             )
                         }
                         showEditProfileDialog = false

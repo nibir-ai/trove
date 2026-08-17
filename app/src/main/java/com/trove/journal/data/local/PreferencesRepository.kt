@@ -25,11 +25,16 @@ class PreferencesRepository(private val context: Context) {
         val KEY_DISPLAY_NAME = stringPreferencesKey("display_name")
         val KEY_INTENTION = stringPreferencesKey("intention")
         val KEY_MEMBER_SINCE = stringPreferencesKey("member_since")
+        val KEY_SELECTED_AVATAR = stringPreferencesKey("selected_avatar")
         val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
     val onboardingCompleted: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[KEY_ONBOARDING_COMPLETED] ?: false
+    }
+
+    val selectedAvatar: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[KEY_SELECTED_AVATAR] ?: "avatar_bunny"
     }
 
     val themeMode: Flow<String> = context.dataStore.data.map { prefs ->
@@ -70,6 +75,12 @@ class PreferencesRepository(private val context: Context) {
 
     val memberSince: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[KEY_MEMBER_SINCE] ?: "May 2025"
+    }
+
+    suspend fun setSelectedAvatar(avatarKey: String) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_SELECTED_AVATAR] = avatarKey
+        }
     }
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
@@ -119,10 +130,13 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun updateProfile(name: String, intention: String) {
+    suspend fun updateProfile(name: String, intention: String, avatar: String? = null) {
         context.dataStore.edit { prefs ->
             prefs[KEY_DISPLAY_NAME] = name
             prefs[KEY_INTENTION] = intention
+            if (avatar != null) {
+                prefs[KEY_SELECTED_AVATAR] = avatar
+            }
         }
     }
 }
