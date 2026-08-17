@@ -1,80 +1,163 @@
-# 🌿 Trove
-
 <p align="center">
-  <img src="app/src/main/res/drawable/ic_app_icon.png" width="128" height="128" alt="Trove App Icon" style="border-radius: 28px;" />
+  <img src="assets/trove-logo/light.png" alt="Trove Logo" width="220" />
 </p>
+
+<h1 align="center">🌿 Trove — Mindful Personal Journal</h1>
 
 <p align="center">
   <strong>Everything necessary. Nothing distracting.</strong><br>
-  <em>A serene, mindful, and local-first personal journal for Android.</em>
+  <em>A serene, aesthetic, and local-first personal journal with Apple-native motion for Android.</em>
 </p>
 
 <p align="center">
-  <a href="#license"><img src="https://img.shields.io/badge/License-GPLv3-green.svg" alt="License: GPLv3" /></a>
-  <a href="#build"><img src="https://img.shields.io/badge/Kotlin-2.0+-purple.svg" alt="Kotlin" /></a>
-  <a href="#build"><img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-blue.svg" alt="Android 8.0+" /></a>
-  <a href="#privacy"><img src="https://img.shields.io/badge/Privacy-100%25%20Local--First-brightgreen.svg" alt="Privacy First" /></a>
+  <a href="https://github.com/nibir-ai/trove/releases/latest"><img src="https://img.shields.io/badge/Release-v1.0.0-6B7E66?style=for-the-badge&logo=android&logoColor=white" alt="Latest Release" /></a>
+  <a href="#license"><img src="https://img.shields.io/badge/License-GPLv3-8C7355?style=for-the-badge" alt="License: GPLv3" /></a>
+  <a href="#privacy"><img src="https://img.shields.io/badge/Privacy-100%25%20Local--First-4A6B53?style=for-the-badge" alt="Privacy First" /></a>
+  <a href="#tech-stack"><img src="https://img.shields.io/badge/Kotlin-2.0-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin 2.0" /></a>
+  <a href="#tech-stack"><img src="https://img.shields.io/badge/Jetpack%20Compose-2024-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Compose" /></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/nibir-ai/trove/releases/download/v1.0.0/Trove-v1.0.apk">
+    <img src="https://img.shields.io/badge/📥_Download_v1.0.0_APK-6B7E66?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" />
+  </a>
 </p>
 
 ---
 
-## ✨ Overview
+## 📱 App Experience & Visual Design
 
-**Trove** is built for individuals who desire a tranquil, distraction-free space to record their daily lives, track emotional wellness, and cultivate intentional habits. 
+<p align="center">
+  <img src="assets/Mockups/dark-mode-mockup.png" alt="Trove Dark Mode Showcase" width="100%" />
+</p>
 
-Rooted in a **Local-First** philosophy, Trove never sells your data, displays ads, or locks your memories behind proprietary cloud siloes. All journal entries and mood records live on your device in standard, open formats.
-
----
-
-## 🎨 Key Features
-
-* 📝 **Local-First Markdown Canvas**: Write freely with rich typography, headings, lists, quotes, and media image attachments.
-* 🌊 **Mindful Mood Tracking**: Record how you feel across 5 hand-painted mood archetypes (*Great, Good, Okay, Low, Struggling*) and visualize your emotional flow with 14-day wave horizons and monthly summaries.
-* 🔒 **Biometric App Lock**: Protect your journal with hardware-backed fingerprint, face unlock, device PIN, or pattern authentication.
-* 📖 **Curated Word of the Day**: Expand your vocabulary with daily curated words and tap-to-copy functionality.
-* 💡 **Reflective Discovery Prompts**: Explore thoughtful writing prompts across gratitude, reflection, and growth themes.
-* 📦 **Complete Data Sovereignty**: One-tap export to standalone `.zip` archives, raw Markdown files (`.md`), and JSON.
-* ☁️ **Optional Google Drive Sync**: Encrypted backup and restore to your personal Google Drive AppData folder.
-* 🌓 **Dynamic Theme Engine**: Tailored Light and Dark modes with tactile spring micro-animations.
+<p align="center">
+  <img src="assets/Mockups/light-mode-mockup.png" alt="Trove Light Mode Showcase" width="100%" />
+</p>
 
 ---
 
-## 🔒 Privacy & Architecture
+## ✨ Why Trove?
 
-Trove is architected with strict privacy guarantees:
-* **Zero Analytics / Telemetry**: No third-party trackers or ad SDKs.
-* **Open Formats**: Entries are saved as standard Markdown files with structured JSON metadata.
-* **On-Device Storage**: Your files are stored in the app's sandboxed private storage directory.
+Most modern journal apps lock your thoughts behind mandatory account registrations, monthly subscriptions, and invasive cloud servers. 
+
+**Trove is designed differently.** Rooted in a strict **Local-First philosophy**, Trove provides a cozy sanctuary where your daily thoughts, voice notes, photos, and emotional flows remain **100% yours, on-device, and distraction-free.**
 
 ---
 
-## 🛠️ Building From Source
+## 🎨 Key Features & Innovations
+
+### 🎙️ In-Place Mini Voice Note Player
+* **Live Interactive Player**: Recording audio embeds an actual mini audio player directly where it was spoken in between sentences.
+* **Apple-Style 28-Bar Waveform**: Real-time pulsating modulation and tactile seeking—tap any waveform bar to scrub.
+* **Tactile Spring Physics**: Tactile button compression with haptic feedback on Play/Pause.
+
+### 📷 In-Line Resizable Photos (Locked Aspect Ratio)
+* **Microsoft Word / Apple Journal Style**: Photos live naturally between paragraphs of text.
+* **Locked Aspect Ratio**: True high-resolution rendering with `ContentScale.FillWidth`.
+* **Quick-Size Toggle Pills**: Effortlessly switch between **S** (50%), **M** (75%), and **L** (100%) width presets while keeping aspect ratio locked.
+
+### ✍️ Distraction-Free Rich Text Canvas
+* **WYSIWYG Toolbar**: Bold, Italic, Underline, Bullet Lists, Numbered Lists, Blockquotes, Checkboxes, and Timestamps.
+* **Caskaydia Cove Nerd Font**: Cozy typography engineered for maximum legibility and comfort.
+* **Smart Tap Gestures**:
+  - *Single Tap*: Check/uncheck interactive todo boxes.
+  - *Double Tap*: Instantly select the tapped word.
+  - *Triple Tap*: Select all text in the current block.
+* **Continuous Numbering**: Pressing Enter automatically continues numbered lists and bullet points.
+
+### 🌅 Time-Aware Header Greeting & Daily Inspiration
+* **Adaptive Artworks**: Full-bleed illustrations that transform based on the time of day:
+  - 🌅 *Good Morning* (5 AM – 11 AM)
+  - ☀️ *Good Noon* (11 AM – 2 PM)
+  - ☕ *Good Afternoon* (2 PM – 5 PM)
+  - 🌆 *Good Evening* (5 PM – 9 PM)
+  - 🌙 *Good Night* (9 PM – 5 AM)
+* **Curated Word of the Day**: Expand your vocabulary daily with rich definitions and one-tap clipboard copying with animated feedback.
+
+### 🌊 Mindful 5-Archetype Mood Tracking
+* **Hand-Crafted Mood Archetypes**: *Great, Good, Okay, Low, Struggling*.
+* **14-Day Wave Horizon**: Smooth Bezier emotional curve visualizing your emotional balance over time.
+* **Monthly Mood Calendar**: At-a-glance reflection on monthly check-ins and streaks.
+
+<p align="center">
+  <img src="assets/mood-icons/great.png" width="64" alt="Great" />&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="assets/mood-icons/good.png" width="64" alt="Good" />&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="assets/mood-icons/okay.png" width="64" alt="Okay" />&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="assets/mood-icons/sad.png" width="64" alt="Sad" />&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="assets/mood-icons/struggling.png" width="64" alt="Struggling" />
+</p>
+
+### 🔒 Biometric Security & Complete Sovereignty
+* **Hardware-Backed Biometric Lock**: Protect your journal with Fingerprint, Face Unlock, Device PIN, or Pattern.
+* **Uninstall & Reinstall Safety**: Export your memories to a single `.zip` archive or raw Markdown + JSON.
+* **Optional Google Drive Sync**: Seamlessly back up and restore your journal to your private Google Drive AppData folder with clear status notifications.
+
+---
+
+## 🛠️ Architecture & Tech Stack
+
+```
+com.trove.journal
+├── audio/          # MediaRecorder engine & AudioPlayer waveform controller
+├── backup/         # Google Drive OAuth sync, ZIP packager, & Restore worker
+├── data/
+│   ├── local/      # Local-first Markdown file storage & JSON repositories
+│   └── models/     # JournalEntry, MoodRecord, WordOfTheDay, & Manifest models
+└── ui/
+    ├── auth/       # BiometricPrompt hardware authentication lock
+    ├── backup/     # Google Drive & Local ZIP backup & restore screen
+    ├── composer/   # Block document engine (RichTextHelper, NewEntryScreen)
+    ├── components/ # InlineAudioPlayerCard, InlineImageCard, & TroveCard
+    ├── home/       # Time-aware greeting card, Word of the Day, & Moods
+    ├── navigation/ # Compose Navigation with animated transitions
+    ├── onboarding/ # 6-step illustrated onboarding & restore prompt
+    └── theme/      # Sage & Linen design tokens, Caskaydia Cove font family
+```
+
+* **UI Layer**: 100% Jetpack Compose with Material 3 & custom Apple-style spring animations.
+* **Typography**: Caskaydia Cove Nerd Font (Regular, SemiBold, Bold, Italic).
+* **Image Loading**: Coil 2.7 (Hardware bitmap caching & SVG decoding).
+* **Audio Engine**: Android `MediaRecorder` + `MediaPlayer` with Coroutine state flow.
+* **Data Storage**: Local-first sandboxed file system with human-readable Markdown files (`.md`).
+* **Security**: AndroidX Biometric (`BiometricPrompt` with `BIOMETRIC_STRONG` + `DEVICE_CREDENTIAL`).
+
+---
+
+## 📦 Building From Source
 
 ### Prerequisites
-* **Android Studio Ladybug (or newer)** / JDK 17+
-* **Android SDK**: API 35 (Compile), API 26 (Min SDK)
-* **Gradle**: 9.2+
+* Android Studio Ladybug (2024.2.1+) or IntelliJ IDEA
+* JDK 17+
+* Android SDK (Compile API 35, Min API 26)
 
 ### Build Commands
-```bash
+```powershell
 # Clone the repository
-git clone https://github.com/nibirbiswas/Trove.git
-cd Trove
+git clone https://github.com/nibir-ai/trove.git
+cd trove
+
+# Run unit tests
+./gradlew testDebugUnitTest
 
 # Build Debug APK
 ./gradlew assembleDebug
 
-# Run Unit Tests
-./gradlew testDebugUnitTest
-
-# Build Release APK
+# Build Signed Production Release APK (v1.0.0)
 ./gradlew assembleRelease
 ```
 
-The compiled APK will be located at `app/build/outputs/apk/debug/app-debug.apk`.
+The compiled release APK will be located at:
+`app/build/outputs/apk/release/app-release.apk` (and `releases/Trove-v1.0.apk`).
 
 ---
 
-## 📄 License
+## 📜 License
 
 Trove is free and open-source software licensed under the [GNU General Public License v3.0 (GPLv3)](LICENSE).
+
+---
+
+<p align="center">
+  Crafted with care 🌿 <strong>Trove</strong>
+</p>
