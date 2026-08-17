@@ -131,6 +131,19 @@ com.trove.journal
 
 ---
 
+## 🗺️ Roadmap (Target v1.5)
+
+Trove follows an intentionally minimalist, **no-nonsense philosophy**: every feature must serve quiet clarity without adding digital noise.
+
+- [ ] 🔍 **Smart Offline Fuzzy Search**: Typo-tolerant, instant search across titles, paragraphs, tags, and dates with real-time keyword highlighting.
+- [ ] 📅 **"On This Day" Time Machine**: A gentle, cozy card on the home screen rediscovering memories written 1 month, 6 months, or 1 year ago.
+- [ ] 📄 **Clean PDF Export & Print**: Export individual entries or date ranges into beautifully formatted, printable PDF documents.
+- [ ] 🎨 **AMOLED Pitch-Black & Muted Accents**: Pure black mode for OLED displays alongside curated earthy palettes (*Sage, Terracotta, Lavender, Oatmeal*).
+- [ ] 🏷️ **Multi-Tag Filter Chips**: Effortlessly slice and search your journal archive by combining multiple tags and mood filters.
+- [ ] 📊 **Subtle Writing Insights**: Lightweight word count milestones, estimated reading time, and gentle non-intrusive reminder notifications.
+
+---
+
 ## 📦 Building From Source
 
 ### Prerequisites
