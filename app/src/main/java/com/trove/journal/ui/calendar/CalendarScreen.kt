@@ -112,7 +112,12 @@ fun CalendarInsightsScreen(
         entries.filter { it.createdAt.startsWith(dateStr) }
     }
 
-    val streakStats = remember(moodHistory) { moodRepository.getStreakStats() }
+    val entryDates = remember(entries) {
+        entries.mapNotNull {
+            try { LocalDate.parse(it.createdAt.take(10), DateTimeFormatter.ISO_LOCAL_DATE) } catch (e: Exception) { null }
+        }.toSet()
+    }
+    val streakStats = remember(moodHistory, entryDates) { moodRepository.getStreakStats(entryDates) }
     val today = LocalDate.now()
 
     // Timeline data for Mood Graph
@@ -790,6 +795,17 @@ fun CalendarInsightsScreen(
                             fontWeight = FontWeight.Medium,
                             color = colors.textPrimary
                         )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = when {
+                                streakStats.currentStreak == 0 -> "Log a mood or memory"
+                                streakStats.currentStreak == 1 -> "Active today 🌿"
+                                else -> "Going strong 🔥"
+                            },
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (streakStats.currentStreak > 0) colors.sage else colors.textTertiary
+                        )
                     }
                 }
 
@@ -808,6 +824,13 @@ fun CalendarInsightsScreen(
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Medium,
                             color = colors.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = if (streakStats.longestStreak > 0) "Personal best 🏆" else "Build your habit",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (streakStats.longestStreak > 0) colors.peach else colors.textTertiary
                         )
                     }
                 }

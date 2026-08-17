@@ -250,7 +250,15 @@ fun MoodInsightsScreen(
                             color = colors.textPrimary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = "Keep it going!", fontSize = 11.sp, color = colors.sage)
+                        Text(
+                            text = when {
+                                streakStats.currentStreak == 0 -> "Log a mood to start"
+                                streakStats.currentStreak == 1 -> "Great start 🌿"
+                                else -> "Keep it going! 🔥"
+                            },
+                            fontSize = 11.sp,
+                            color = if (streakStats.currentStreak > 0) colors.sage else colors.textTertiary
+                        )
                     }
                 }
 
@@ -271,7 +279,11 @@ fun MoodInsightsScreen(
                             color = colors.textPrimary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = "Great job!", fontSize = 11.sp, color = colors.peach)
+                        Text(
+                            text = if (streakStats.longestStreak > 0) "Personal best 🏆" else "Build your habit",
+                            fontSize = 11.sp,
+                            color = if (streakStats.longestStreak > 0) colors.peach else colors.textTertiary
+                        )
                     }
                 }
             }

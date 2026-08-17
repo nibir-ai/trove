@@ -64,6 +64,7 @@ import com.trove.journal.ui.theme.SansFontFamily
 import com.trove.journal.ui.theme.LocalTroveColors
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun ProfileScreen(
@@ -86,6 +87,13 @@ fun ProfileScreen(
 
     val favoriteEntries = remember(entries) { entries.filter { it.favorite } }
     val totalWords = remember(entries) { entries.sumOf { it.wordCount } }
+
+    val entryDates = remember(entries) {
+        entries.mapNotNull {
+            try { LocalDate.parse(it.createdAt.take(10), DateTimeFormatter.ISO_LOCAL_DATE) } catch (e: Exception) { null }
+        }.toSet()
+    }
+    val streakStats = remember(moodHistory, entryDates) { moodRepository.getStreakStats(entryDates) }
 
     var showEditProfileDialog by remember { mutableStateOf(false) }
     var editNameInput by remember { mutableStateOf("") }
@@ -445,10 +453,10 @@ fun ProfileScreen(
                 }
             }
 
-            // 3. Reflective Milestones (Memories & Presence)
+            // 3. Reflective Milestones (Memories, Streak & Treasured)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Total Memories
                 TroveCard(
@@ -456,21 +464,46 @@ fun ProfileScreen(
                     cornerRadius = 20.dp,
                     backgroundColor = colors.surfaceCard
                 ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
-                        Text(text = "Total Memories", fontSize = 11.sp, color = colors.textTertiary)
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(text = "Memories", fontSize = 11.sp, color = colors.textTertiary)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "${entries.size}",
                             fontFamily = LoraFontFamily,
-                            fontSize = 24.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Medium,
                             color = colors.textPrimary
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "$totalWords words penned",
-                            fontSize = 10.sp,
+                            text = "$totalWords words",
+                            fontSize = 9.5.sp,
                             color = colors.textSecondary
+                        )
+                    }
+                }
+
+                // Current Streak Card (Real)
+                TroveCard(
+                    modifier = Modifier.weight(1f),
+                    cornerRadius = 20.dp,
+                    backgroundColor = colors.surfaceCard
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(text = "Streak", fontSize = 11.sp, color = colors.textTertiary)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${streakStats.currentStreak}d",
+                            fontFamily = LoraFontFamily,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = if (streakStats.currentStreak > 0) "active 🔥" else "start today",
+                            fontSize = 9.5.sp,
+                            color = if (streakStats.currentStreak > 0) colors.sage else colors.textSecondary
                         )
                     }
                 }
@@ -481,20 +514,20 @@ fun ProfileScreen(
                     cornerRadius = 20.dp,
                     backgroundColor = colors.surfaceCard
                 ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
+                    Column(modifier = Modifier.padding(14.dp)) {
                         Text(text = "Treasured", fontSize = 11.sp, color = colors.textTertiary)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "${favoriteEntries.size}",
                             fontFamily = LoraFontFamily,
-                            fontSize = 24.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Medium,
                             color = colors.textPrimary
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "starred moments",
-                            fontSize = 10.sp,
+                            text = "starred",
+                            fontSize = 9.5.sp,
                             color = colors.textSecondary
                         )
                     }

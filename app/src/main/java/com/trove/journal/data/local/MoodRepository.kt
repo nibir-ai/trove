@@ -99,34 +99,46 @@ class MoodRepository(
         return counts
     }
 
-    fun getStreakStats(): StreakStats {
+    fun getStreakStats(entryDates: Set<LocalDate> = emptySet()): StreakStats {
         val checkIns = _moodHistory.value.checkIns
-        var currentStreak = 0
-        var longestStreak = 0
-        var tempStreak = 0
+        val moodDates = checkIns.keys.mapNotNull {
+            try { LocalDate.parse(it, dateFormatter) } catch (e: Exception) { null }
+        }.toSet()
+
+        val allActiveDates = (moodDates + entryDates).sorted()
+
+        if (allActiveDates.isEmpty()) {
+            return StreakStats(
+                currentStreak = 0,
+                longestStreak = 0,
+                checkInsThisMonth = 0,
+                mostCommonMood = MoodType.GOOD
+            )
+        }
 
         val today = LocalDate.now()
-        var checkDate = today
-        if (checkIns.containsKey(checkDate.format(dateFormatter))) {
-            while (checkIns.containsKey(checkDate.format(dateFormatter))) {
-                currentStreak++
-                checkDate = checkDate.minusDays(1)
-            }
-        } else {
-            checkDate = today.minusDays(1)
-            while (checkIns.containsKey(checkDate.format(dateFormatter))) {
+        val yesterday = today.minusDays(1)
+        val activeSet = allActiveDates.toSet()
+
+        val hasActivityToday = activeSet.contains(today)
+        val hasActivityYesterday = activeSet.contains(yesterday)
+
+        var currentStreak = 0
+        if (hasActivityToday || hasActivityYesterday) {
+            var checkDate = if (hasActivityToday) today else yesterday
+            while (activeSet.contains(checkDate)) {
                 currentStreak++
                 checkDate = checkDate.minusDays(1)
             }
         }
 
-        val sortedDates = checkIns.keys.mapNotNull {
-            try { LocalDate.parse(it, dateFormatter) } catch (e: Exception) { null }
-        }.sorted()
-
+        var longestStreak = 0
+        var tempStreak = 0
         var prevDate: LocalDate? = null
-        for (d in sortedDates) {
-            if (prevDate == null || d == prevDate.plusDays(1)) {
+        for (d in allActiveDates) {
+            if (prevDate == null) {
+                tempStreak = 1
+            } else if (d == prevDate.plusDays(1)) {
                 tempStreak++
             } else if (d != prevDate) {
                 tempStreak = 1
@@ -139,7 +151,7 @@ class MoodRepository(
         longestStreak = maxOf(longestStreak, currentStreak)
 
         val currentMonthCounts = getMonthlyDistribution(today)
-        val checkInsThisMonth = currentMonthCounts.values.sum()
+        val checkInsThisMonth = allActiveDates.count { it.year == today.year && it.monthValue == today.monthValue }
         val mostCommon = currentMonthCounts.filter { it.value > 0 }.maxByOrNull { it.value }?.key ?: MoodType.GOOD
 
         return StreakStats(
