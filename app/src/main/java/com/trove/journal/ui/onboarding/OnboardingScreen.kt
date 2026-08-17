@@ -212,7 +212,8 @@ fun OnboardingScreen(
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = 120.dp)
+                            .navigationBarsPadding()
+                            .padding(bottom = 145.dp)
                             .padding(horizontal = 24.dp)
                             .fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
