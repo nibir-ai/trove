@@ -272,175 +272,220 @@ fun CalendarInsightsScreen(
                     }
 
                     // Main Mood Visualization Canvas
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(170.dp)
-                    ) {
-                        // Y-Axis: 5 Mood Artwork Icons
-                        Column(
-                            modifier = Modifier
-                                .height(140.dp)
-                                .padding(end = 10.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            MoodType.entries.forEach { mood ->
-                                Image(
-                                    painter = painterResource(id = mood.iconRes),
-                                    contentDescription = mood.title,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-
-                        // Graph Canvas with Spline Curve + Gradient Fill
-                        val sageColor = colors.sage
-                        val peachColor = colors.peach
-                        val gridLineColor = colors.border.copy(alpha = 0.45f)
-                        val numPoints = timelineData.size
-
-                        Canvas(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(140.dp)
-                                .pointerInput(timelineData) {
-                                    detectTapGestures { tapOffset ->
-                                        val stepX = size.width / (numPoints - 1).coerceAtLeast(1)
-                                        val clickedIdx = (tapOffset.x / stepX).toInt().coerceIn(0, numPoints - 1)
-                                        selectedPointIndex = clickedIdx
-                                    }
-                                }
-                        ) {
-                            val width = size.width
-                            val height = size.height
-                            val stepX = width / (numPoints - 1).coerceAtLeast(1)
-
-                            // 5 Horizontal Grid Lines for the 5 moods
-                            for (i in 0..4) {
-                                val y = (height / 4f) * i
-                                drawLine(
-                                    color = gridLineColor,
-                                    start = Offset(0f, y),
-                                    end = Offset(width, y),
-                                    strokeWidth = 1f
-                                )
-                            }
-
-                            // Average Mood Level Dashed Line
-                            if (averageMoodLevel != null) {
-                                val avgY = height - ((averageMoodLevel - 1) / 4f) * height
-                                drawLine(
-                                    color = peachColor.copy(alpha = 0.7f),
-                                    start = Offset(0f, avgY),
-                                    end = Offset(width, avgY),
-                                    strokeWidth = 2f,
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                                )
-                            }
-
-                            // Build Data Coordinates
-                            val points = timelineData.mapIndexed { idx, pair ->
-                                val mood = pair.second
-                                val level = mood?.level?.toFloat() ?: 3f
-                                val x = idx * stepX
-                                val y = height - ((level - 1) / 4f) * height
-                                Offset(x, y)
-                            }
-
-                            // Smooth Spline Curve Path
-                            val linePath = Path()
-                            val fillPath = Path()
-
-                            if (points.isNotEmpty()) {
-                                linePath.moveTo(points[0].x, points[0].y)
-                                fillPath.moveTo(points[0].x, height)
-                                fillPath.lineTo(points[0].x, points[0].y)
-
-                                for (i in 0 until points.size - 1) {
-                                    val p0 = points[i]
-                                    val p1 = points[i + 1]
-                                    val controlX1 = p0.x + (p1.x - p0.x) / 2
-                                    val controlY1 = p0.y
-                                    val controlX2 = p0.x + (p1.x - p0.x) / 2
-                                    val controlY2 = p1.y
-
-                                    linePath.cubicTo(controlX1, controlY1, controlX2, controlY2, p1.x, p1.y)
-                                    fillPath.cubicTo(controlX1, controlY1, controlX2, controlY2, p1.x, p1.y)
-                                }
-
-                                fillPath.lineTo(points.last().x, height)
-                                fillPath.close()
-
-                                // Draw Gradient Area Fill Underneath
-                                drawPath(
-                                    path = fillPath,
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            sageColor.copy(alpha = 0.35f),
-                                            sageColor.copy(alpha = 0.05f),
-                                            Color.Transparent
-                                        )
-                                    )
-                                )
-
-                                // Draw Main Spline Line
-                                drawPath(
-                                    path = linePath,
-                                    color = sageColor,
-                                    style = Stroke(
-                                        width = 4.5f,
-                                        cap = StrokeCap.Round,
-                                        join = StrokeJoin.Round
-                                    )
-                                )
-
-                                // Draw Circular Node Points
-                                points.forEachIndexed { idx, point ->
-                                    val hasRecordedMood = timelineData[idx].second != null
-                                    val isHighlighted = selectedPointIndex == idx
-
-                                    if (hasRecordedMood || isHighlighted) {
-                                        drawCircle(
-                                            color = if (isHighlighted) sageColor else peachColor,
-                                            radius = if (isHighlighted) 7f else 5f,
-                                            center = point
-                                        )
-                                        drawCircle(
-                                            color = Color.White,
-                                            radius = if (isHighlighted) 3.5f else 2.5f,
-                                            center = point
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                    val hasAnyRecordedMoods = remember(timelineData) {
+                        timelineData.any { it.second != null }
                     }
 
-                    // X-Axis Date Labels (First, Middle, Last)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 32.dp, top = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = timelineData.first().first.format(DateTimeFormatter.ofPattern("MMM d")),
-                            fontSize = 10.sp,
-                            color = colors.textTertiary
-                        )
-                        if (timelineData.size > 7) {
+                    if (!hasAnyRecordedMoods) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(150.dp)
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.sage.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.mood_great),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = timelineData[timelineData.size / 2].first.format(DateTimeFormatter.ofPattern("MMM d")),
+                                text = "No Mood Data in Last $selectedTimeframeDays Days",
+                                fontFamily = LoraFontFamily,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Start adding moods to get your emotional horizon and trend wave.",
+                                fontSize = 12.sp,
+                                color = colors.textTertiary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 24.dp)
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(170.dp)
+                        ) {
+                            // Y-Axis: 5 Mood Artwork Icons
+                            Column(
+                                modifier = Modifier
+                                    .height(140.dp)
+                                    .padding(end = 10.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                MoodType.entries.forEach { mood ->
+                                    Image(
+                                        painter = painterResource(id = mood.iconRes),
+                                        contentDescription = mood.title,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+
+                            // Graph Canvas with Spline Curve + Gradient Fill
+                            val sageColor = colors.sage
+                            val peachColor = colors.peach
+                            val gridLineColor = colors.border.copy(alpha = 0.45f)
+                            val numPoints = timelineData.size
+
+                            Canvas(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(140.dp)
+                                    .pointerInput(timelineData) {
+                                        detectTapGestures { tapOffset ->
+                                            val stepX = size.width / (numPoints - 1).coerceAtLeast(1)
+                                            val clickedIdx = (tapOffset.x / stepX).toInt().coerceIn(0, numPoints - 1)
+                                            selectedPointIndex = clickedIdx
+                                        }
+                                    }
+                            ) {
+                                val width = size.width
+                                val height = size.height
+                                val stepX = width / (numPoints - 1).coerceAtLeast(1)
+
+                                // 5 Horizontal Grid Lines for the 5 moods
+                                for (i in 0..4) {
+                                    val y = (height / 4f) * i
+                                    drawLine(
+                                        color = gridLineColor,
+                                        start = Offset(0f, y),
+                                        end = Offset(width, y),
+                                        strokeWidth = 1f
+                                    )
+                                }
+
+                                // Average Mood Level Dashed Line
+                                if (averageMoodLevel != null) {
+                                    val avgY = height - ((averageMoodLevel - 1) / 4f) * height
+                                    drawLine(
+                                        color = peachColor.copy(alpha = 0.7f),
+                                        start = Offset(0f, avgY),
+                                        end = Offset(width, avgY),
+                                        strokeWidth = 2f,
+                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                                    )
+                                }
+
+                                // Build Data Coordinates
+                                val points = timelineData.mapIndexed { idx, pair ->
+                                    val mood = pair.second
+                                    val level = mood?.level?.toFloat() ?: 3f
+                                    val x = idx * stepX
+                                    val y = height - ((level - 1) / 4f) * height
+                                    Offset(x, y)
+                                }
+
+                                // Smooth Spline Curve Path
+                                val linePath = Path()
+                                val fillPath = Path()
+
+                                if (points.isNotEmpty()) {
+                                    linePath.moveTo(points[0].x, points[0].y)
+                                    fillPath.moveTo(points[0].x, height)
+                                    fillPath.lineTo(points[0].x, points[0].y)
+
+                                    for (i in 0 until points.size - 1) {
+                                        val p0 = points[i]
+                                        val p1 = points[i + 1]
+                                        val controlX1 = p0.x + (p1.x - p0.x) / 2
+                                        val controlY1 = p0.y
+                                        val controlX2 = p0.x + (p1.x - p0.x) / 2
+                                        val controlY2 = p1.y
+
+                                        linePath.cubicTo(controlX1, controlY1, controlX2, controlY2, p1.x, p1.y)
+                                        fillPath.cubicTo(controlX1, controlY1, controlX2, controlY2, p1.x, p1.y)
+                                    }
+
+                                    fillPath.lineTo(points.last().x, height)
+                                    fillPath.close()
+
+                                    // Draw Gradient Area Fill Underneath
+                                    drawPath(
+                                        path = fillPath,
+                                        brush = Brush.verticalGradient(
+                                            colors = listOf(
+                                                sageColor.copy(alpha = 0.35f),
+                                                sageColor.copy(alpha = 0.05f),
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+
+                                    // Draw Main Spline Line
+                                    drawPath(
+                                        path = linePath,
+                                        color = sageColor,
+                                        style = Stroke(
+                                            width = 4.5f,
+                                            cap = StrokeCap.Round,
+                                            join = StrokeJoin.Round
+                                        )
+                                    )
+
+                                    // Draw Circular Node Points
+                                    points.forEachIndexed { idx, point ->
+                                        val hasRecordedMood = timelineData[idx].second != null
+                                        val isHighlighted = selectedPointIndex == idx
+
+                                        if (hasRecordedMood || isHighlighted) {
+                                            drawCircle(
+                                                color = if (isHighlighted) sageColor else peachColor,
+                                                radius = if (isHighlighted) 7f else 5f,
+                                                center = point
+                                            )
+                                            drawCircle(
+                                                color = Color.White,
+                                                radius = if (isHighlighted) 3.5f else 2.5f,
+                                                center = point
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // X-Axis Date Labels (First, Middle, Last)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 32.dp, top = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = timelineData.first().first.format(DateTimeFormatter.ofPattern("MMM d")),
+                                fontSize = 10.sp,
+                                color = colors.textTertiary
+                            )
+                            if (timelineData.size > 7) {
+                                Text(
+                                    text = timelineData[timelineData.size / 2].first.format(DateTimeFormatter.ofPattern("MMM d")),
+                                    fontSize = 10.sp,
+                                    color = colors.textTertiary
+                                )
+                            }
+                            Text(
+                                text = timelineData.last().first.format(DateTimeFormatter.ofPattern("MMM d")),
                                 fontSize = 10.sp,
                                 color = colors.textTertiary
                             )
                         }
-                        Text(
-                            text = timelineData.last().first.format(DateTimeFormatter.ofPattern("MMM d")),
-                            fontSize = 10.sp,
-                            color = colors.textTertiary
-                        )
                     }
                 }
             }

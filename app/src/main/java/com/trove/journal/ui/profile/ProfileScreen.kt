@@ -48,12 +48,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trove.journal.R
 import com.trove.journal.data.local.JournalRepository
 import com.trove.journal.data.local.MoodRepository
 import com.trove.journal.data.local.PreferencesRepository
+import com.trove.journal.data.models.MoodType
 import com.trove.journal.ui.components.TroveCard
 import com.trove.journal.ui.components.TroveTopBar
 import com.trove.journal.ui.journal.JournalEntryCard
@@ -89,14 +91,32 @@ fun ProfileScreen(
     var editNameInput by remember { mutableStateOf("") }
     var editIntentionInput by remember { mutableStateOf("") }
 
-    // Visual Wave data (pure visual emotional flow across last 14 days)
+    // Real Dynamic Emotional Wave data (from actual recorded mood history)
     val today = LocalDate.now()
-    val wavePoints = remember(moodHistory) {
+    val recordedDays = remember(moodHistory) {
         (13 downTo 0).map { offset ->
             val date = today.minusDays(offset.toLong())
             val mood = moodRepository.getMoodForDate(date)
-            val level = mood?.level?.toFloat() ?: (2.5f + (Math.sin(offset.toDouble() * 0.8).toFloat() * 0.8f))
-            level
+            date to mood
+        }
+    }
+    val hasRecordedMoods = remember(recordedDays) {
+        recordedDays.any { it.second != null }
+    }
+
+    val wavePoints = remember(recordedDays, hasRecordedMoods) {
+        if (!hasRecordedMoods) {
+            emptyList()
+        } else {
+            var lastKnownLevel = recordedDays.firstOrNull { it.second != null }?.second?.level?.toFloat() ?: 3f
+            recordedDays.map { (_, mood) ->
+                if (mood != null) {
+                    lastKnownLevel = mood.level.toFloat()
+                    lastKnownLevel
+                } else {
+                    lastKnownLevel
+                }
+            }
         }
     }
 
@@ -260,87 +280,164 @@ fun ProfileScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    // Flowing Wave Canvas
-                    val sageColor = colors.sage
-                    val peachColor = colors.peach
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(110.dp)
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val width = size.width
-                            val height = size.height
-                            val numPoints = wavePoints.size
-                            val stepX = width / (numPoints - 1).coerceAtLeast(1)
-
-                            val points = wavePoints.mapIndexed { idx, level ->
-                                val x = idx * stepX
-                                val normalizedY = height - ((level - 1f) / 4f) * (height * 0.75f) - (height * 0.12f)
-                                Offset(x, normalizedY)
+                    if (!hasRecordedMoods) {
+                        // Serene Empty State
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.sage.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.mood_great),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp)
+                                )
                             }
 
-                            val linePath = Path()
-                            val fillPath = Path()
+                            Spacer(modifier = Modifier.height(10.dp))
 
-                            if (points.isNotEmpty()) {
-                                linePath.moveTo(points[0].x, points[0].y)
-                                fillPath.moveTo(points[0].x, height)
-                                fillPath.lineTo(points[0].x, points[0].y)
+                            Text(
+                                text = "No Mood Entries Yet",
+                                fontFamily = LoraFontFamily,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary
+                            )
 
-                                for (i in 0 until points.size - 1) {
-                                    val p0 = points[i]
-                                    val p1 = points[i + 1]
-                                    val controlX1 = p0.x + (p1.x - p0.x) / 2
-                                    val controlY1 = p0.y
-                                    val controlX2 = p0.x + (p1.x - p0.x) / 2
-                                    val controlY2 = p1.y
+                            Spacer(modifier = Modifier.height(4.dp))
 
-                                    linePath.cubicTo(controlX1, controlY1, controlX2, controlY2, p1.x, p1.y)
-                                    fillPath.cubicTo(controlX1, controlY1, controlX2, controlY2, p1.x, p1.y)
+                            Text(
+                                text = "Start adding moods to get your 14-day emotional horizon.",
+                                fontSize = 12.sp,
+                                color = colors.textTertiary,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 16.sp,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // Quick Log Row
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                MoodType.entries.forEach { mood ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.surfaceVariant)
+                                            .clickable {
+                                                scope.launch {
+                                                    moodRepository.recordMood(mood)
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = mood.iconRes),
+                                            contentDescription = mood.title,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // Flowing Real Wave Canvas
+                        val sageColor = colors.sage
+                        val peachColor = colors.peach
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(110.dp)
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val width = size.width
+                                val height = size.height
+                                val numPoints = wavePoints.size
+                                val stepX = width / (numPoints - 1).coerceAtLeast(1)
+
+                                val points = wavePoints.mapIndexed { idx, level ->
+                                    val x = idx * stepX
+                                    val normalizedY = height - ((level - 1f) / 4f) * (height * 0.75f) - (height * 0.12f)
+                                    Offset(x, normalizedY)
                                 }
 
-                                fillPath.lineTo(points.last().x, height)
-                                fillPath.close()
+                                val linePath = Path()
+                                val fillPath = Path()
 
-                                // Soft ambient gradient flow
-                                drawPath(
-                                    path = fillPath,
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            sageColor.copy(alpha = 0.35f),
-                                            peachColor.copy(alpha = 0.15f),
-                                            Color.Transparent
+                                if (points.isNotEmpty()) {
+                                    linePath.moveTo(points[0].x, points[0].y)
+                                    fillPath.moveTo(points[0].x, height)
+                                    fillPath.lineTo(points[0].x, points[0].y)
+
+                                    for (i in 0 until points.size - 1) {
+                                        val p0 = points[i]
+                                        val p1 = points[i + 1]
+                                        val controlX1 = p0.x + (p1.x - p0.x) / 2
+                                        val controlY1 = p0.y
+                                        val controlX2 = p0.x + (p1.x - p0.x) / 2
+                                        val controlY2 = p1.y
+
+                                        linePath.cubicTo(controlX1, controlY1, controlX2, controlY2, p1.x, p1.y)
+                                        fillPath.cubicTo(controlX1, controlY1, controlX2, controlY2, p1.x, p1.y)
+                                    }
+
+                                    fillPath.lineTo(points.last().x, height)
+                                    fillPath.close()
+
+                                    // Soft ambient gradient flow
+                                    drawPath(
+                                        path = fillPath,
+                                        brush = Brush.verticalGradient(
+                                            colors = listOf(
+                                                sageColor.copy(alpha = 0.35f),
+                                                peachColor.copy(alpha = 0.15f),
+                                                Color.Transparent
+                                            )
                                         )
                                     )
-                                )
 
-                                // Flowing horizon stroke
-                                drawPath(
-                                    path = linePath,
-                                    color = sageColor,
-                                    style = Stroke(
-                                        width = 4f,
-                                        cap = StrokeCap.Round,
-                                        join = StrokeJoin.Round
+                                    // Flowing horizon stroke
+                                    drawPath(
+                                        path = linePath,
+                                        color = sageColor,
+                                        style = Stroke(
+                                            width = 4f,
+                                            cap = StrokeCap.Round,
+                                            join = StrokeJoin.Round
+                                        )
                                     )
-                                )
 
-                                // Soft ambient dots
-                                points.takeLast(4).forEach { point ->
-                                    drawCircle(
-                                        color = peachColor,
-                                        radius = 4f,
-                                        center = point
-                                    )
-                                    drawCircle(
-                                        color = Color.White,
-                                        radius = 2f,
-                                        center = point
-                                    )
+                                    // Soft ambient dots for recorded points
+                                    recordedDays.mapIndexedNotNull { idx, pair ->
+                                        if (pair.second != null && idx < points.size) points[idx] else null
+                                    }.forEach { point ->
+                                        drawCircle(
+                                            color = peachColor,
+                                            radius = 4f,
+                                            center = point
+                                        )
+                                        drawCircle(
+                                            color = Color.White,
+                                            radius = 2f,
+                                            center = point
+                                        )
+                                    }
                                 }
                             }
                         }
