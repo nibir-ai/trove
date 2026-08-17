@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -141,36 +142,49 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(180.dp)
+                        .defaultMinSize(minHeight = 195.dp)
                 ) {
-                    // Full-height, rich artwork on the right side
+                    // Full-size rich background artwork spanning the right side
                     Image(
                         painter = painterResource(id = greetingDrawable),
                         contentDescription = "Greeting Artwork",
                         modifier = Modifier
+                            .fillMaxWidth(0.65f)
+                            .matchParentSize()
                             .align(Alignment.CenterEnd)
-                            .width(185.dp)
-                            .fillMaxHeight()
                             .clip(RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)),
                         contentScale = ContentScale.Crop
                     )
 
-                    // Text strictly confined to the left 54%
+                    // Soft gradient overlay to ensure text readability without compromising artwork
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    0.0f to colors.surfaceCard,
+                                    0.42f to colors.surfaceCard.copy(alpha = 0.95f),
+                                    0.60f to colors.surfaceCard.copy(alpha = 0.4f),
+                                    1.0f to Color.Transparent
+                                )
+                            )
+                    )
+
+                    // Text strictly confined to the left
                     Column(
                         modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .fillMaxHeight()
-                            .fillMaxWidth(0.54f)
-                            .padding(start = 20.dp, top = 18.dp, bottom = 18.dp),
+                            .fillMaxWidth(0.56f)
+                            .padding(horizontal = 22.dp, vertical = 22.dp)
+                            .align(Alignment.CenterStart),
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
                             text = if (displayName.isNotBlank() && displayName != "You") "$greetingText, $displayName" else greetingText,
                             fontFamily = SansFontFamily,
-                            fontSize = 19.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
-                            lineHeight = 24.sp
+                            lineHeight = 25.sp
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -178,10 +192,10 @@ fun HomeScreen(
                         Text(
                             text = greetingSubtitle,
                             fontFamily = SansFontFamily,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Normal,
                             color = colors.textSecondary,
-                            lineHeight = 16.sp,
+                            lineHeight = 17.sp,
                             letterSpacing = 0.2.sp
                         )
                     }
@@ -306,123 +320,120 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(210.dp)
+                        .defaultMinSize(minHeight = 205.dp)
                 ) {
-                    // Full-height, rich artwork on the right side
+                    // Full-size rich botanical artwork on the right side
                     Image(
                         painter = painterResource(id = wotdBackgroundDrawable),
                         contentDescription = "Word of the Day Artwork",
                         modifier = Modifier
+                            .fillMaxWidth(0.55f)
+                            .matchParentSize()
                             .align(Alignment.BottomEnd)
-                            .width(170.dp)
-                            .fillMaxHeight()
                             .clip(RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)),
                         contentScale = ContentScale.Crop
                     )
 
-                    // Text strictly confined to the left 54%
+                    // Soft gradient overlay to ensure text readability without compromising artwork
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    0.0f to colors.surfaceCard,
+                                    0.44f to colors.surfaceCard.copy(alpha = 0.95f),
+                                    0.62f to colors.surfaceCard.copy(alpha = 0.35f),
+                                    1.0f to Color.Transparent
+                                )
+                            )
+                    )
+
+                    // Text content strictly on the left - automatically expands if description is long!
                     Column(
                         modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .fillMaxHeight()
-                            .fillMaxWidth(0.54f)
-                            .padding(start = 20.dp, top = 16.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                            .fillMaxWidth(0.56f)
+                            .padding(horizontal = 22.dp, vertical = 20.dp)
+                            .align(Alignment.CenterStart),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column {
-                            // Tag with Copied notification
+                        // Tag with Copied notification
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(colors.surfaceVariant)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "WORD OF THE DAY",
+                                    fontFamily = SansFontFamily,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.sage,
+                                    letterSpacing = 0.8.sp
+                                )
+                            }
+
+                            AnimatedVisibility(
+                                visible = isWordCopied,
+                                enter = fadeIn(),
+                                exit = fadeOut()
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(colors.surfaceVariant)
+                                        .background(colors.sage)
                                         .padding(horizontal = 8.dp, vertical = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "WORD OF THE DAY",
+                                        text = "Copied",
                                         fontFamily = SansFontFamily,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = colors.sage,
-                                        letterSpacing = 0.8.sp
+                                        color = Color.White
                                     )
                                 }
-
-                                AnimatedVisibility(
-                                    visible = isWordCopied,
-                                    enter = fadeIn(),
-                                    exit = fadeOut()
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(colors.sage)
-                                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(11.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "Copied",
-                                            fontFamily = SansFontFamily,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
-                                }
                             }
+                        }
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = wordOfTheDay.word,
+                            fontFamily = SansFontFamily,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary
+                        )
 
+                        if (wordOfTheDay.phonetic != null) {
                             Text(
-                                text = wordOfTheDay.word,
+                                text = wordOfTheDay.phonetic!!,
                                 fontFamily = SansFontFamily,
-                                fontSize = 21.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.textPrimary
-                            )
-
-                            if (wordOfTheDay.phonetic != null) {
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = wordOfTheDay.phonetic!!,
-                                    fontFamily = SansFontFamily,
-                                    fontSize = 11.5.sp,
-                                    fontStyle = FontStyle.Italic,
-                                    color = colors.sage
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Text(
-                                text = wordOfTheDay.definition,
-                                fontFamily = SansFontFamily,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = colors.textSecondary,
-                                lineHeight = 16.sp,
-                                letterSpacing = 0.2.sp,
-                                maxLines = 4
+                                fontSize = 12.sp,
+                                fontStyle = FontStyle.Italic,
+                                color = colors.sage
                             )
                         }
 
                         Text(
-                            text = if (isWordCopied) "Copied to clipboard" else "Tap to copy word",
+                            text = wordOfTheDay.definition,
                             fontFamily = SansFontFamily,
-                            fontSize = 9.5.sp,
-                            color = if (isWordCopied) colors.sage else colors.textTertiary,
-                            fontWeight = if (isWordCopied) FontWeight.SemiBold else FontWeight.Normal
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = colors.textSecondary,
+                            lineHeight = 17.sp,
+                            letterSpacing = 0.2.sp
                         )
                     }
                 }
