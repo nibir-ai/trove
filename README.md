@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/nibir-ai/trove/releases/latest">
+  <a href="https://github.com/nibir-ai/trove/releases/download/v1.0.0/Trove-v1.0.apk">
     <img src="https://img.shields.io/badge/⬇️%20DOWNLOAD%20APK-v1.0.0%20Latest%20Release-5A7056?style=for-the-badge&logo=android&logoColor=white" height="44" alt="Download Latest APK" />
   </a>
   &nbsp;&nbsp;
@@ -28,7 +28,7 @@
 </p>
 
 > [!TIP]
-> 📥 **Quick Download**: Visit the [**GitHub Releases Page**](https://github.com/nibir-ai/trove/releases) to download the latest signed production APK (`Trove-v1.0.apk`) or build from source below.
+> 📥 **Quick Download**: Grab the signed production release **[`Trove-v1.0.apk`](https://github.com/nibir-ai/trove/releases/download/v1.0.0/Trove-v1.0.apk)** directly or check out the [**GitHub Releases Page**](https://github.com/nibir-ai/trove/releases).
 
 ---
 
