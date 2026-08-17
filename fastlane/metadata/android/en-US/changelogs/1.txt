@@ -1,0 +1,5 @@
+- Initial official release of Trove.
+- Mindful local-first Markdown journaling with mood tracking and monthly insights.
+- 7-slide onboarding journey with privacy-first biometric app lock setup.
+- Curated Word of the Day and reflective writing prompts.
+- Full backup, restore, and multi-format export (ZIP, Markdown, JSON).

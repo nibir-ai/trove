@@ -1,0 +1,14 @@
+**Trove** is a mindful, local-first journal and mood companion designed to bring quiet clarity to your daily reflections.
+
+### 🌿 Pure Simplicity, Zero Distraction
+Built with the philosophy of *"Everything necessary. Nothing distracting."*, Trove provides an ink-on-paper aesthetic with smooth tactile interactions, warm natural palettes, and expressive typography.
+
+### ✨ Key Features
+- **Local-First & Offline**: All your journal entries, mood records, and attachments are stored directly on your device in human-readable Markdown and standard formats.
+- **Mindful Mood Tracking**: Check in with 5 hand-painted mood archetypes (*Great, Good, Okay, Low, Struggling*) and discover your emotional flow through artistic wave horizons and monthly summaries.
+- **Rich Markdown Canvas**: Format your thoughts with bold, italics, headings, bullet lists, blockquotes, and image attachments.
+- **Biometric & Credential App Lock**: Keep your private thoughts secure with device fingerprint, face recognition, or PIN/pattern authentication.
+- **Daily Inspiration**: Curated Word of the Day and reflective writing prompts to nurture creative self-discovery.
+- **Data Sovereignty & Portability**: Export your complete journal as a standalone ZIP archive, raw Markdown files, or JSON with one tap.
+- **Optional Cloud Sync**: Direct encrypted backup and restore integration with Google Drive AppData storage.
+- **Zero Tracking, Zero Ads**: 100% telemetry-free, ad-free, and respectful of your digital well-being.

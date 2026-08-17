@@ -1,0 +1,35 @@
+Categories:
+  - Writing
+  - Health & Fitness
+License: GPL-3.0-only
+SourceCode: https://github.com/nibirbiswas/Trove
+IssueTracker: https://github.com/nibirbiswas/Trove/issues
+
+Summary: Mindful, local-first journal and mood tracker.
+Description: |-
+  Trove is a mindful, local-first journal and mood companion designed to bring
+  quiet clarity to your daily reflections.
+
+  Features:
+  * Local-First & Offline: Data stored on device in Markdown & JSON.
+  * Mindful Mood Tracking: 5 hand-painted mood archetypes and emotional flow waves.
+  * Markdown Canvas: Expressive formatting with image attachments.
+  * Biometric App Lock: Secure with device fingerprint or PIN/Pattern.
+  * Daily Inspiration: Word of the Day and reflective writing prompts.
+  * Data Export & Backup: One-tap ZIP, Markdown, and JSON export.
+
+RepoType: git
+Repo: https://github.com/nibirbiswas/Trove.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version v%v
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1

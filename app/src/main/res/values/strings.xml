@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Trove</string>
+    <string name="tagline">Everything necessary. Nothing distracting.</string>
+    <string name="default_web_client_id">824603057685-mqga53dbjil6gadr2lj8h1js3ctsstih.apps.googleusercontent.com</string>
+    <string name="home">Home</string>
+    <string name="journal">Journal</string>
+    <string name="create">Create</string>
+    <string name="discover">Discover</string>
+    <string name="me">Me</string>
+    <string name="search_hint">Search your entries…</string>
+    <string name="recent_entries">Recent Entries</string>
+    <string name="new_entry">New Entry</string>
+    <string name="title_hint">Give your entry a title…</string>
+    <string name="content_hint">Start writing your thoughts…</string>
+    <string name="how_are_you_feeling">How are you feeling?</string>
+    <string name="word_of_the_day">WORD OF THE DAY</string>
+    <string name="monthly_mood_summary">Monthly Mood Summary</string>
+    <string name="mood_insights">Mood Insights</string>
+    <string name="emotional_journey">Your emotional journey</string>
+    <string name="this_week">This Week</string>
+    <string name="current_streak">Current Streak</string>
+    <string name="longest_streak">Longest Streak</string>
+    <string name="check_ins_this_month">Check-ins This Month</string>
+    <string name="average_mood">Average Mood</string>
+    <string name="daily_prompt">Daily Prompt</string>
+    <string name="more_to_explore">More to Explore</string>
+    <string name="start_writing">Start Writing</string>
+    <string name="preferences">Preferences</string>
+    <string name="themes">Themes</string>
+    <string name="reminders">Reminders</string>
+    <string name="journal_backup">Journal Backup</string>
+    <string name="privacy">Privacy</string>
+    <string name="export_journal">Export Journal</string>
+    <string name="about_trove">About Trove</string>
+    <string name="version_name">Version 1.0.0</string>
+</resources>
