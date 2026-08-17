@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Restore
@@ -154,7 +155,7 @@ fun OnboardingScreen(
             val account = googleDriveManager.handleSignInResult(result.data)
             if (account != null) {
                 isRestoring = true
-                restoreStatus = "Downloading Google Drive backup…"
+                restoreStatus = "Connecting to Google Drive (${account.email})…"
                 scope.launch {
                     try {
                         val tempRestoreFile = File(context.cacheDir, "drive_restore.zip")
@@ -170,17 +171,21 @@ fun OnboardingScreen(
                                 restoreStatus = "Restore failed: ${restoreRes.exceptionOrNull()?.message}"
                             }
                         } else {
-                            restoreStatus = "No Google Drive backup found."
+                            restoreStatus = "No backup found on Google Drive (${account.email}). You can start fresh or choose a local backup (.zip)."
+                            Toast.makeText(context, "No backup found on this Google Drive account.", Toast.LENGTH_LONG).show()
                         }
                     } catch (e: Exception) {
-                        restoreStatus = "Drive restore error: ${e.message}"
+                        restoreStatus = "Google Drive: ${e.message}"
+                        Toast.makeText(context, "Google Drive: ${e.message}", Toast.LENGTH_LONG).show()
                     } finally {
                         isRestoring = false
                     }
                 }
             } else {
-                restoreStatus = "Google Sign-In was cancelled."
+                restoreStatus = "Google Sign-In was cancelled or access denied."
             }
+        } else {
+            restoreStatus = "Google Sign-In was cancelled or access denied."
         }
     }
 
@@ -523,13 +528,35 @@ fun OnboardingScreen(
                     }
                 } else {
                     if (restoreStatus != null) {
-                        Text(
-                            text = restoreStatus!!,
-                            fontFamily = SansFontFamily,
-                            fontSize = 12.sp,
-                            color = Color(0xFFC85A5A),
-                            modifier = Modifier.padding(bottom = 12.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFFF7EFE6))
+                                .border(1.dp, Color(0xFFE2D6C5), RoundedCornerShape(14.dp))
+                                .padding(12.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = null,
+                                    tint = Color(0xFF8C7355),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = restoreStatus!!,
+                                    fontFamily = SansFontFamily,
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF6B5842),
+                                    lineHeight = 16.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
                     }
 
                     // 1. Restore from Google Drive Button

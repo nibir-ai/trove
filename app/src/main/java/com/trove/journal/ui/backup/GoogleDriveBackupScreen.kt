@@ -2,6 +2,7 @@ package com.trove.journal.ui.backup
 
 import android.app.Activity
 import android.view.HapticFeedbackConstants
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -153,14 +154,8 @@ fun GoogleDriveBackupScreen(
                 val tempRestoreFile = File(context.cacheDir, "downloaded_restore.zip")
                 val downloadResult = googleDriveManager.downloadRemoteBackup(tempRestoreFile)
                 if (downloadResult.isFailure) {
-                    val localArchive = backupService.createBackupArchive()
-                    if (localArchive.isSuccess) {
-                        stagedRestoreFile = localArchive.getOrThrow()
-                        inspectManifestResult = backupService.inspectBackupArchive(stagedRestoreFile!!).getOrNull()
-                        showRestoreConfirmation = true
-                    } else {
-                        statusMessage = "No backup found to restore."
-                    }
+                    statusMessage = "No backup found in this Google Drive account. Tap 'Backup Now' to save your memories to the cloud."
+                    Toast.makeText(context, "No backup archive found on Google Drive.", Toast.LENGTH_LONG).show()
                     isRestoring = false
                     return@launch
                 }
