@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/nibir-ai/trove/releases/latest"><img src="https://img.shields.io/badge/Release-v1.1.0-6B7E66?style=for-the-badge&logo=android&logoColor=white" alt="Latest Release" /></a>
+  <a href="https://github.com/nibir-ai/trove/releases/latest"><img src="https://img.shields.io/badge/Release-v1.1.2-6B7E66?style=for-the-badge&logo=android&logoColor=white" alt="Latest Release" /></a>
   <a href="#license"><img src="https://img.shields.io/badge/License-GPLv3-8C7355?style=for-the-badge" alt="License: GPLv3" /></a>
   <a href="#privacy"><img src="https://img.shields.io/badge/Privacy-100%25%20Local--First-4A6B53?style=for-the-badge" alt="Privacy First" /></a>
   <a href="#tech-stack"><img src="https://img.shields.io/badge/Kotlin-2.0-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin 2.0" /></a>
@@ -18,8 +18,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/nibir-ai/trove/releases/download/v1.1.0/Trove-v1.1.apk">
-    <img src="https://img.shields.io/badge/⬇️%20DOWNLOAD%20APK-v1.1.0%20Latest%20Release-5A7056?style=for-the-badge&logo=android&logoColor=white" height="44" alt="Download Latest APK" />
+  <a href="https://github.com/nibir-ai/trove/releases/download/v1.1.2/Trove-v1.1.2.apk">
+    <img src="https://img.shields.io/badge/⬇️%20DOWNLOAD%20APK-v1.1.2%20Latest%20Release-5A7056?style=for-the-badge&logo=android&logoColor=white" height="44" alt="Download Latest APK" />
   </a>
   &nbsp;&nbsp;
   <a href="https://github.com/nibir-ai/trove/releases">
@@ -28,7 +28,7 @@
 </p>
 
 > [!TIP]
-> 📥 **Quick Download**: Grab the signed production release **[`Trove-v1.1.apk`](https://github.com/nibir-ai/trove/releases/download/v1.1.0/Trove-v1.1.apk)** directly or check out the [**GitHub Releases Page**](https://github.com/nibir-ai/trove/releases).
+> 📥 **Quick Download**: Grab the signed production release **[`Trove-v1.1.2.apk`](https://github.com/nibir-ai/trove/releases/download/v1.1.2/Trove-v1.1.2.apk)** directly or check out the [**GitHub Releases Page**](https://github.com/nibir-ai/trove/releases).
 
 ---
 
@@ -118,7 +118,7 @@ com.trove.journal
     ├── components/ # InlineAudioPlayerCard, InlineImageCard, & TroveCard
     ├── home/       # Time-aware greeting card, Word of the Day, & Moods
     ├── navigation/ # Compose Navigation with animated transitions
-    ├── onboarding/ # 6-step illustrated onboarding & restore prompt
+    ├── onboarding/ # 3-step mindful onboarding quiz & restore prompt
     └── theme/      # Sage & Linen design tokens, Caskaydia Cove font family
 ```
 
@@ -163,12 +163,12 @@ cd trove
 # Build Debug APK
 ./gradlew assembleDebug
 
-# Build Signed Production Release APK (v1.1.0)
+# Build Signed Production Release APK (v1.1.2)
 ./gradlew assembleRelease
 ```
 
 The compiled release APK will be located at:
-`app/build/outputs/apk/release/app-release.apk` (and `releases/Trove-v1.1.apk`).
+`app/build/outputs/apk/release/app-release.apk` (and `releases/Trove-v1.1.2.apk`).
 
 ---
 

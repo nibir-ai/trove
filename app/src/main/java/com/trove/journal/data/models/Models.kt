@@ -107,7 +107,7 @@ data class JournalMetadata(
     val entryCount: Int = 0,
     val totalWords: Int = 0,
     val lastModifiedAt: String,
-    val appVersion: String = "1.1.0"
+    val appVersion: String = "1.1.2"
 )
 
 @Serializable
@@ -144,6 +144,6 @@ data class BackupManifest(
     val version: Int = 1,
     val createdAt: String,
     val entryCount: Int,
-    val appVersion: String = "1.1.0",
+    val appVersion: String = "1.1.2",
     val mediaCount: Int = 0
 )

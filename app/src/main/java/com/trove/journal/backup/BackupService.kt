@@ -37,7 +37,7 @@ class BackupService(
                 version = 1,
                 createdAt = ZonedDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
                 entryCount = entryFiles.size,
-                appVersion = "1.1.0",
+                appVersion = "1.1.2",
                 mediaCount = mediaFiles.size
             )
 

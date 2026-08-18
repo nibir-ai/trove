@@ -1,0 +1,3 @@
+- Streamlined 3-page onboarding quiz with zero preselected choices.
+- Personalized sanctuary profile setup with custom companion avatars.
+- Performance, UI fluidity, and stability enhancements.

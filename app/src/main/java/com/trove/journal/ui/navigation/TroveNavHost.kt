@@ -327,7 +327,7 @@ fun TroveNavHost(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "Trove v1.1.0 • Local-First",
+                            text = "Trove v1.1.2 • Local-First",
                             fontSize = 10.sp,
                             color = colors.textTertiary,
                             modifier = Modifier.align(Alignment.CenterHorizontally)

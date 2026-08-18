@@ -68,7 +68,7 @@ class ModelsAndSerializationTest {
             version = 1,
             createdAt = "2026-08-17T14:00:00+05:30",
             entryCount = 427,
-            appVersion = "1.1.0",
+            appVersion = "1.1.2",
             mediaCount = 12
         )
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,10 +106,9 @@ import java.io.FileOutputStream
 
 enum class OnboardingPhase {
     VISUAL_STORY,
-    QUIZ_NAME,
-    QUIZ_AGE,
-    QUIZ_AVATAR,
-    QUIZ_EMOTIONS,
+    QUIZ_FOCUS,
+    QUIZ_GOAL,
+    QUIZ_RHYTHM,
     QUIZ_BIO_PREVIEW
 }
 
@@ -133,13 +133,12 @@ fun OnboardingScreen(
     var isRestoring by remember { mutableStateOf(false) }
     var restoreStatus by remember { mutableStateOf<String?>(null) }
 
-    // Quiz user answers
+    // Quiz user answers - No preselected choices for quiz questions
+    var selectedFocus by remember { mutableStateOf<String?>(null) }
+    var selectedGoal by remember { mutableStateOf<String?>(null) }
+    var selectedRhythm by remember { mutableStateOf<String?>(null) }
     var userName by remember { mutableStateOf("") }
-    var userAge by remember { mutableStateOf("") }
     var selectedAvatar by remember { mutableStateOf("avatar_bunny") }
-    var selectedFocus by remember { mutableStateOf("Finding inner peace") }
-    var selectedGoal by remember { mutableStateOf("Calmer mindset") }
-    var selectedRhythm by remember { mutableStateOf("Cozy evenings") }
     var generatedBio by remember { mutableStateOf("") }
 
     // 3 Streamlined Visual Onboarding Slides (Welcome, Rich In-line Canvas, Local-First Privacy)
@@ -226,13 +225,9 @@ fun OnboardingScreen(
         }
     }
 
-    // Dynamic bio generator algorithm
+    // Dynamic bio generator algorithm based on mindful choices
     fun buildPersonalizedBio(): String {
         val parts = mutableListOf<String>()
-        val ageNum = userAge.trim().toIntOrNull()
-        if (ageNum != null && ageNum in 5..120) {
-            parts.add("$ageNum yrs")
-        }
 
         val focusText = when (selectedFocus) {
             "Finding inner peace" -> "Seeking inner peace"
@@ -240,31 +235,35 @@ fun OnboardingScreen(
             "Daily gratitude" -> "Practicing daily gratitude"
             "Healing & letting go" -> "Healing & intentional growth"
             "Creative expression" -> "Creative exploration"
-            else -> selectedFocus.ifBlank { "Mindful reflections" }
+            else -> selectedFocus?.ifBlank { null }
         }
-        parts.add(focusText)
+        if (!focusText.isNullOrBlank()) {
+            parts.add(focusText)
+        }
 
         val goalText = when (selectedGoal) {
             "Calmer mindset" -> "Cultivating calm"
             "Deeper self-awareness" -> "Deeper self-awareness"
             "Consistent reflection" -> "Building mindful clarity"
             "Emotional balance" -> "Emotional balance"
-            else -> selectedGoal.ifBlank { "Curious & growing" }
+            else -> selectedGoal?.ifBlank { null }
         }
-        parts.add(goalText)
+        if (!goalText.isNullOrBlank()) {
+            parts.add(goalText)
+        }
 
         val rhythmText = when (selectedRhythm) {
             "Quiet mornings" -> "Morning reflector"
             "Midday pause" -> "Afternoon mindfulness"
             "Cozy evenings" -> "Evening reflection"
             "Late night stillness" -> "Night contemplation"
-            else -> selectedRhythm.ifBlank { "" }
+            else -> selectedRhythm?.ifBlank { null }
         }
-        if (rhythmText.isNotBlank()) {
+        if (!rhythmText.isNullOrBlank()) {
             parts.add(rhythmText)
         }
 
-        return parts.joinToString(" • ")
+        return if (parts.isNotEmpty()) parts.joinToString(" • ") else "Mindful • Curious • Growing"
     }
 
     Box(
@@ -370,7 +369,7 @@ fun OnboardingScreen(
                                                     checked = biometricLockEnabled,
                                                     onCheckedChange = { enable ->
                                                         if (enable && activity != null) {
-                                                            BiometricAuthHelper.showBiometricPrompt(
+                                                             BiometricAuthHelper.showBiometricPrompt(
                                                                 activity = activity,
                                                                 onSuccess = {
                                                                     scope.launch {
@@ -418,7 +417,7 @@ fun OnboardingScreen(
                                         indication = null
                                     ) {
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                        currentPhase = OnboardingPhase.QUIZ_NAME
+                                        currentPhase = OnboardingPhase.QUIZ_FOCUS
                                     }
                                     .padding(horizontal = 14.dp, vertical = 6.dp)
                             ) {
@@ -467,7 +466,7 @@ fun OnboardingScreen(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     if (isLastVisualPage) {
-                                        currentPhase = OnboardingPhase.QUIZ_NAME
+                                        currentPhase = OnboardingPhase.QUIZ_FOCUS
                                     } else {
                                         scope.launch {
                                             pagerState.animateScrollToPage(pagerState.currentPage + 1)
@@ -505,255 +504,83 @@ fun OnboardingScreen(
                     }
                 }
 
-                OnboardingPhase.QUIZ_NAME -> {
+                OnboardingPhase.QUIZ_FOCUS -> {
                     QuizScreenLayout(
-                        stepIndicator = "1 of 4",
-                        icon = Icons.Outlined.Person,
-                        title = "What should we call you?",
-                        subtitle = "Trove greets you personally each morning and evening.",
-                        onBack = { currentPhase = OnboardingPhase.VISUAL_STORY }
-                    ) {
-                        OutlinedTextField(
-                            value = userName,
-                            onValueChange = { userName = it },
-                            placeholder = { Text("Your name or nickname", color = Color(0xFF9E9284)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                capitalization = KeyboardCapitalization.Words,
-                                imeAction = ImeAction.Done
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    keyboardController?.hide()
-                                    if (userName.isNotBlank()) currentPhase = OnboardingPhase.QUIZ_AGE
-                                }
-                            ),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.White,
-                                unfocusedContainerColor = Color.White,
-                                focusedIndicatorColor = Color(0xFF6B7E66),
-                                unfocusedIndicatorColor = Color(0xFFE5DECE),
-                                focusedTextColor = Color(0xFF2C2523),
-                                unfocusedTextColor = Color(0xFF2C2523)
-                            ),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Spacer(modifier = Modifier.height(30.dp))
-
-                        Button(
-                            onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                keyboardController?.hide()
-                                currentPhase = OnboardingPhase.QUIZ_AGE
-                            },
-                            enabled = userName.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF6B7E66),
-                                contentColor = Color.White,
-                                disabledContainerColor = Color(0xFF6B7E66).copy(alpha = 0.4f),
-                                disabledContentColor = Color.White.copy(alpha = 0.7f)
-                            ),
-                            shape = RoundedCornerShape(22.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                        ) {
-                            Text(
-                                text = "Next",
-                                fontFamily = SansFontFamily,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-
-                OnboardingPhase.QUIZ_AGE -> {
-                    QuizScreenLayout(
-                        stepIndicator = "2 of 4",
-                        icon = Icons.Outlined.Schedule,
-                        title = "What stage of life are you in?",
-                        subtitle = "Helps personalize your reflective quotes and journal bio.",
-                        onBack = { currentPhase = OnboardingPhase.QUIZ_NAME }
-                    ) {
-                        OutlinedTextField(
-                            value = userAge,
-                            onValueChange = { if (it.length <= 3 && it.all { char -> char.isDigit() }) userAge = it },
-                            placeholder = { Text("Your age (e.g. 24)", color = Color(0xFF9E9284)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Done
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    keyboardController?.hide()
-                                    currentPhase = OnboardingPhase.QUIZ_AVATAR
-                                }
-                            ),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.White,
-                                unfocusedContainerColor = Color.White,
-                                focusedIndicatorColor = Color(0xFF6B7E66),
-                                unfocusedIndicatorColor = Color(0xFFE5DECE),
-                                focusedTextColor = Color(0xFF2C2523),
-                                unfocusedTextColor = Color(0xFF2C2523)
-                            ),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Quick age bracket pills
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf("18-24" to "21", "25-34" to "28", "35-44" to "38", "45+" to "50").forEach { (label, ageVal) ->
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (userAge == ageVal) Color(0xFF6B7E66) else Color(0xFFF2ECE1))
-                                        .clickable {
-                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                            userAge = ageVal
-                                        }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontFamily = SansFontFamily,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = if (userAge == ageVal) Color.White else Color(0xFF5A6657)
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(30.dp))
-
-                        Button(
-                            onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                keyboardController?.hide()
-                                currentPhase = OnboardingPhase.QUIZ_AVATAR
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF6B7E66),
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(22.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                        ) {
-                            Text(
-                                text = if (userAge.isNotBlank()) "Next" else "Skip Age",
-                                fontFamily = SansFontFamily,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-
-                OnboardingPhase.QUIZ_AVATAR -> {
-                    QuizScreenLayout(
-                        stepIndicator = "3 of 4",
+                        stepIndicator = "1 of 3",
                         icon = Icons.Outlined.Spa,
-                        title = "Choose your avatar",
-                        subtitle = "Pick a cozy companion to represent your journaling sanctuary.",
-                        onBack = { currentPhase = OnboardingPhase.QUIZ_AGE }
+                        title = "Your Mindful Focus",
+                        subtitle = "What is your main focus right now?",
+                        onBack = { currentPhase = OnboardingPhase.VISUAL_STORY }
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            val avatarList = AvatarOption.ALL
+                            val focusOptions = listOf(
+                                "Finding inner peace",
+                                "Navigating change",
+                                "Daily gratitude",
+                                "Healing & letting go",
+                                "Creative expression"
+                            )
 
-                            for (row in avatarList.chunked(2)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            focusOptions.forEach { option ->
+                                val isSelected = selectedFocus == option
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(if (isSelected) Color(0xFF6B7E66) else Color.White)
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (isSelected) Color(0xFF6B7E66) else Color(0xFFE5DECE),
+                                            shape = RoundedCornerShape(16.dp)
+                                        )
+                                        .clickable {
+                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                            selectedFocus = option
+                                        }
+                                        .padding(horizontal = 18.dp, vertical = 14.dp)
                                 ) {
-                                    for (avatar in row) {
-                                        val isSelected = selectedAvatar == avatar.key
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(20.dp))
-                                                .background(if (isSelected) Color(0xFF6B7E66).copy(alpha = 0.12f) else Color.White)
-                                                .border(
-                                                    width = if (isSelected) 2.dp else 1.dp,
-                                                    color = if (isSelected) Color(0xFF6B7E66) else Color(0xFFE5DECE),
-                                                    shape = RoundedCornerShape(20.dp)
-                                                )
-                                                .clickable {
-                                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                    selectedAvatar = avatar.key
-                                                }
-                                                .padding(vertical = 14.dp, horizontal = 10.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.Center
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(68.dp)
-                                                        .clip(CircleShape)
-                                                        .background(Color(0xFFF4EDE4))
-                                                        .border(
-                                                            width = if (isSelected) 2.dp else 0.dp,
-                                                            color = if (isSelected) Color(0xFF6B7E66) else Color.Transparent,
-                                                            shape = CircleShape
-                                                        ),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Image(
-                                                        painter = painterResource(id = avatar.drawableRes),
-                                                        contentDescription = avatar.title,
-                                                        modifier = Modifier
-                                                            .size(56.dp)
-                                                            .clip(CircleShape),
-                                                        contentScale = ContentScale.Crop
-                                                    )
-                                                }
-
-                                                Spacer(modifier = Modifier.height(8.dp))
-
-                                                Text(
-                                                    text = avatar.title,
-                                                    fontFamily = SansFontFamily,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (isSelected) Color(0xFF435240) else Color(0xFF2C2523)
-                                                )
-                                            }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = option,
+                                            fontFamily = SansFontFamily,
+                                            fontSize = 14.sp,
+                                            color = if (isSelected) Color.White else Color(0xFF2C2523),
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                        )
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
                                         }
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
 
                             Button(
                                 onClick = {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                    currentPhase = OnboardingPhase.QUIZ_EMOTIONS
+                                    currentPhase = OnboardingPhase.QUIZ_GOAL
                                 },
+                                enabled = selectedFocus != null,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFF6B7E66),
-                                    contentColor = Color.White
+                                    contentColor = Color.White,
+                                    disabledContainerColor = Color(0xFF6B7E66).copy(alpha = 0.35f),
+                                    disabledContentColor = Color.White.copy(alpha = 0.6f)
                                 ),
                                 shape = RoundedCornerShape(22.dp),
                                 modifier = Modifier
@@ -773,159 +600,165 @@ fun OnboardingScreen(
                     }
                 }
 
-                OnboardingPhase.QUIZ_EMOTIONS -> {
+                OnboardingPhase.QUIZ_GOAL -> {
                     QuizScreenLayout(
-                        stepIndicator = "4 of 4",
+                        stepIndicator = "2 of 3",
                         icon = Icons.Outlined.Psychology,
-                        title = "Your Mindful Intentions",
-                        subtitle = "Select what resonates most with your current headspace.",
-                        onBack = { currentPhase = OnboardingPhase.QUIZ_AVATAR }
+                        title = "Emotional Horizon",
+                        subtitle = "What is your emotional goal?",
+                        onBack = { currentPhase = OnboardingPhase.QUIZ_FOCUS }
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(18.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // Question 1: Focus
-                            Text(
-                                text = "What is your main focus right now?",
-                                fontFamily = SansFontFamily,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2C2523)
-                            )
-                            val focusOptions = listOf(
-                                "Finding inner peace",
-                                "Navigating change",
-                                "Daily gratitude",
-                                "Healing & letting go",
-                                "Creative expression"
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    focusOptions.forEach { option ->
-                                        val isSelected = selectedFocus == option
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(if (isSelected) Color(0xFF6B7E66) else Color.White)
-                                                .border(
-                                                    width = 1.dp,
-                                                    color = if (isSelected) Color(0xFF6B7E66) else Color(0xFFE5DECE),
-                                                    shape = RoundedCornerShape(14.dp)
-                                                )
-                                                .clickable {
-                                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                    selectedFocus = option
-                                                }
-                                                .padding(horizontal = 14.dp, vertical = 10.dp)
-                                        ) {
-                                            Text(
-                                                text = option,
-                                                fontFamily = SansFontFamily,
-                                                fontSize = 13.sp,
-                                                color = if (isSelected) Color.White else Color(0xFF2C2523),
-                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Question 2: Emotional Goal
-                            Text(
-                                text = "What is your emotional goal?",
-                                fontFamily = SansFontFamily,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2C2523)
-                            )
                             val goalOptions = listOf(
                                 "Calmer mindset",
                                 "Deeper self-awareness",
                                 "Consistent reflection",
                                 "Emotional balance"
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                goalOptions.forEach { option ->
-                                    val isSelected = selectedGoal == option
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(if (isSelected) Color(0xFF6B7E66) else Color.White)
-                                            .border(
-                                                width = 1.dp,
-                                                color = if (isSelected) Color(0xFF6B7E66) else Color(0xFFE5DECE),
-                                                shape = RoundedCornerShape(14.dp)
-                                            )
-                                            .clickable {
-                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                selectedGoal = option
-                                            }
-                                            .padding(horizontal = 14.dp, vertical = 10.dp)
+
+                            goalOptions.forEach { option ->
+                                val isSelected = selectedGoal == option
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(if (isSelected) Color(0xFF6B7E66) else Color.White)
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (isSelected) Color(0xFF6B7E66) else Color(0xFFE5DECE),
+                                            shape = RoundedCornerShape(16.dp)
+                                        )
+                                        .clickable {
+                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                            selectedGoal = option
+                                        }
+                                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
                                             text = option,
                                             fontFamily = SansFontFamily,
-                                            fontSize = 13.sp,
+                                            fontSize = 14.sp,
                                             color = if (isSelected) Color.White else Color(0xFF2C2523),
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                         )
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
 
-                            // Question 3: Time Rhythm
-                            Text(
-                                text = "When do you feel most reflective?",
-                                fontFamily = SansFontFamily,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2C2523)
-                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Button(
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    currentPhase = OnboardingPhase.QUIZ_RHYTHM
+                                },
+                                enabled = selectedGoal != null,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF6B7E66),
+                                    contentColor = Color.White,
+                                    disabledContainerColor = Color(0xFF6B7E66).copy(alpha = 0.35f),
+                                    disabledContentColor = Color.White.copy(alpha = 0.6f)
+                                ),
+                                shape = RoundedCornerShape(22.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                            ) {
+                                Text(
+                                    text = "Continue",
+                                    fontFamily = SansFontFamily,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+                    }
+                }
+
+                OnboardingPhase.QUIZ_RHYTHM -> {
+                    QuizScreenLayout(
+                        stepIndicator = "3 of 3",
+                        icon = Icons.Outlined.Schedule,
+                        title = "Reflective Rhythm",
+                        subtitle = "When do you feel most reflective?",
+                        onBack = { currentPhase = OnboardingPhase.QUIZ_GOAL }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             val rhythmOptions = listOf(
                                 "Quiet mornings",
                                 "Midday pause",
                                 "Cozy evenings",
                                 "Late night stillness"
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                rhythmOptions.forEach { option ->
-                                    val isSelected = selectedRhythm == option
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(if (isSelected) Color(0xFF6B7E66) else Color.White)
-                                            .border(
-                                                width = 1.dp,
-                                                color = if (isSelected) Color(0xFF6B7E66) else Color(0xFFE5DECE),
-                                                shape = RoundedCornerShape(14.dp)
-                                            )
-                                            .clickable {
-                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                selectedRhythm = option
-                                            }
-                                            .padding(horizontal = 14.dp, vertical = 10.dp)
+
+                            rhythmOptions.forEach { option ->
+                                val isSelected = selectedRhythm == option
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(if (isSelected) Color(0xFF6B7E66) else Color.White)
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (isSelected) Color(0xFF6B7E66) else Color(0xFFE5DECE),
+                                            shape = RoundedCornerShape(16.dp)
+                                        )
+                                        .clickable {
+                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                            selectedRhythm = option
+                                        }
+                                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
                                             text = option,
                                             fontFamily = SansFontFamily,
-                                            fontSize = 13.sp,
+                                            fontSize = 14.sp,
                                             color = if (isSelected) Color.White else Color(0xFF2C2523),
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                         )
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
 
                             Button(
                                 onClick = {
@@ -933,9 +766,12 @@ fun OnboardingScreen(
                                     generatedBio = buildPersonalizedBio()
                                     currentPhase = OnboardingPhase.QUIZ_BIO_PREVIEW
                                 },
+                                enabled = selectedRhythm != null,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFF6B7E66),
-                                    contentColor = Color.White
+                                    contentColor = Color.White,
+                                    disabledContainerColor = Color(0xFF6B7E66).copy(alpha = 0.35f),
+                                    disabledContentColor = Color.White.copy(alpha = 0.6f)
                                 ),
                                 shape = RoundedCornerShape(22.dp),
                                 modifier = Modifier
@@ -960,8 +796,8 @@ fun OnboardingScreen(
                         stepIndicator = "Complete",
                         icon = Icons.Outlined.Spa,
                         title = "Your Personal Sanctuary",
-                        subtitle = "We've created a custom profile bio based on your mindful answers.",
-                        onBack = { currentPhase = OnboardingPhase.QUIZ_EMOTIONS }
+                        subtitle = "We've created a custom profile based on your mindful answers.",
+                        onBack = { currentPhase = OnboardingPhase.QUIZ_RHYTHM }
                     ) {
                         Column(
                             modifier = Modifier
@@ -978,7 +814,10 @@ fun OnboardingScreen(
                                     .border(1.dp, Color(0xFFE5DECE), RoundedCornerShape(24.dp))
                                     .padding(20.dp)
                             ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
                                     Box(
                                         modifier = Modifier
                                             .size(76.dp)
@@ -1021,7 +860,137 @@ fun OnboardingScreen(
                                 }
                             }
 
-                            // Edit Bio Field
+                            // 1. Name Input Field
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Person,
+                                        contentDescription = null,
+                                        tint = Color(0xFF7A7067),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Your Name",
+                                        fontFamily = SansFontFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFF7A7067)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                OutlinedTextField(
+                                    value = userName,
+                                    onValueChange = { userName = it },
+                                    placeholder = { Text("Enter your name (optional)", color = Color(0xFF9E9284)) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(
+                                        capitalization = KeyboardCapitalization.Words,
+                                        imeAction = ImeAction.Done
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onDone = { keyboardController?.hide() }
+                                    ),
+                                    colors = TextFieldDefaults.colors(
+                                        focusedContainerColor = Color.White,
+                                        unfocusedContainerColor = Color.White,
+                                        focusedIndicatorColor = Color(0xFF6B7E66),
+                                        unfocusedIndicatorColor = Color(0xFFE5DECE),
+                                        focusedTextColor = Color(0xFF2C2523),
+                                        unfocusedTextColor = Color(0xFF2C2523)
+                                    ),
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+
+                            // 2. Companion Avatar Selector
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Spa,
+                                        contentDescription = null,
+                                        tint = Color(0xFF7A7067),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Choose Companion Avatar",
+                                        fontFamily = SansFontFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFF7A7067)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    AvatarOption.ALL.forEach { avatar ->
+                                        val isSelected = selectedAvatar == avatar.key
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(if (isSelected) Color(0xFF6B7E66).copy(alpha = 0.15f) else Color.White)
+                                                .border(
+                                                    width = if (isSelected) 2.dp else 1.dp,
+                                                    color = if (isSelected) Color(0xFF6B7E66) else Color(0xFFE5DECE),
+                                                    shape = RoundedCornerShape(16.dp)
+                                                )
+                                                .clickable {
+                                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                                    selectedAvatar = avatar.key
+                                                }
+                                                .padding(vertical = 10.dp, horizontal = 12.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(0xFFF4EDE4))
+                                                        .border(
+                                                            width = if (isSelected) 2.dp else 0.dp,
+                                                            color = if (isSelected) Color(0xFF6B7E66) else Color.Transparent,
+                                                            shape = CircleShape
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Image(
+                                                        painter = painterResource(id = avatar.drawableRes),
+                                                        contentDescription = avatar.title,
+                                                        modifier = Modifier
+                                                            .size(40.dp)
+                                                            .clip(CircleShape),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                Text(
+                                                    text = avatar.title,
+                                                    fontFamily = SansFontFamily,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSelected) Color(0xFF435240) else Color(0xFF2C2523)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 3. Edit Bio Field
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1034,7 +1003,7 @@ fun OnboardingScreen(
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
-                                        text = "Customize Bio",
+                                        text = "Customize Intention Bio",
                                         fontFamily = SansFontFamily,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium,
