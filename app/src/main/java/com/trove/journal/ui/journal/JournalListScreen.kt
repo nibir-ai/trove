@@ -3,8 +3,9 @@ package com.trove.journal.ui.journal
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,13 +19,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -39,49 +51,79 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.trove.journal.R
-import com.trove.journal.backup.ExportService
 import com.trove.journal.data.local.JournalRepository
-import com.trove.journal.data.local.PreferencesRepository
 import com.trove.journal.data.models.JournalEntry
 import com.trove.journal.data.models.MoodType
 import com.trove.journal.ui.components.MoodBadge
+import com.trove.journal.ui.components.TroveIconButton
+import com.trove.journal.ui.components.TagPill
 import com.trove.journal.ui.components.TroveCard
 import com.trove.journal.ui.components.TroveTopBar
-import com.trove.journal.ui.theme.LoraFontFamily
+import com.trove.journal.ui.theme.JournalBody
+import com.trove.journal.ui.theme.JournalTitle
+import com.trove.journal.ui.theme.JournalMeta
 import com.trove.journal.ui.theme.LocalTroveColors
+import com.trove.journal.ui.theme.SansFontFamily
+import com.trove.journal.ui.theme.TrovePillText
+import com.trove.journal.ui.theme.TroveTitle
 import com.trove.journal.util.DateFormatter
 import kotlinx.coroutines.launch
+
+private enum class JournalSort(val label: String) {
+    NEWEST("Newest"),
+    OLDEST("Oldest"),
+    FAVORITES("Starred first")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JournalListScreen(
     journalRepository: JournalRepository,
-    preferencesRepository: PreferencesRepository,
-    exportService: ExportService,
-    onMenuClick: () -> Unit,
     onNavigateToDetail: (String) -> Unit,
-    onNavigateToSearch: () -> Unit,
-    onNavigateToCalendar: () -> Unit
+    onNavigateToSearch: () -> Unit
 ) {
     val colors = LocalTroveColors.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
 
     val entries by journalRepository.entries.collectAsState()
+    var selectedCategoryFilter by remember { mutableStateOf("All") }
     var selectedMoodFilter by remember { mutableStateOf<MoodType?>(null) }
     var selectedTagFilter by remember { mutableStateOf<String?>(null) }
+    var selectedSort by remember { mutableStateOf(JournalSort.NEWEST) }
     var showFilterSheet by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
+    var entryPendingDelete by remember { mutableStateOf<JournalEntry?>(null) }
 
-    val filteredEntries = remember(entries, selectedMoodFilter, selectedTagFilter) {
-        entries.filter { entry ->
+    val availableTags = remember(entries) {
+        entries.flatMap { it.tags }.distinct().sorted()
+    }
+
+    val filteredEntries = remember(entries, selectedCategoryFilter, selectedMoodFilter, selectedTagFilter, selectedSort) {
+        val filtered = entries.filter { entry ->
+            val matchesCategory = when (selectedCategoryFilter) {
+                "Starred" -> entry.favorite
+                "Photos" -> entry.media.any { !it.startsWith("audio/") }
+                "Audio" -> entry.media.any { it.startsWith("audio/") }
+                else -> true
+            }
             val matchesMood = selectedMoodFilter == null || entry.mood.equals(selectedMoodFilter?.key, ignoreCase = true)
             val matchesTag = selectedTagFilter == null || entry.tags.any { it.equals(selectedTagFilter, ignoreCase = true) }
-            matchesMood && matchesTag
+            matchesCategory && matchesMood && matchesTag
+        }
+        when (selectedSort) {
+            JournalSort.NEWEST -> filtered.sortedByDescending { it.createdAt }
+            JournalSort.OLDEST -> filtered.sortedBy { it.createdAt }
+            JournalSort.FAVORITES -> filtered.sortedWith(
+                compareByDescending<JournalEntry> { it.favorite }.thenByDescending { it.createdAt }
+            )
         }
     }
 
@@ -92,11 +134,23 @@ fun JournalListScreen(
     ) {
         TroveTopBar(
             title = "Journal",
-            onMenuClick = onMenuClick,
-            onToggleTheme = {
-                scope.launch {
-                    val nextTheme = if (colors.isDark) "light" else "dark"
-                    preferencesRepository.setThemeMode(nextTheme)
+            endContent = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    TroveIconButton(
+                        icon = Icons.Outlined.Search,
+                        contentDescription = "Search",
+                        onClick = onNavigateToSearch
+                    )
+                    TroveIconButton(
+                        icon = Icons.Outlined.FilterList,
+                        contentDescription = "Filter",
+                        onClick = { showFilterSheet = true },
+                        containerColor = if (selectedMoodFilter != null || selectedTagFilter != null) colors.sageContainer else colors.surface,
+                        tint = if (selectedMoodFilter != null || selectedTagFilter != null) colors.sage else colors.textPrimary
+                    )
                 }
             }
         )
@@ -104,117 +158,165 @@ fun JournalListScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Search Bar & Filter trigger
+            // Category Pills
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Search bar pill
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
-                            .clip(RoundedCornerShape(25.dp))
-                            .background(colors.surfaceCard)
-                            .clickable { onNavigateToSearch() }
-                            .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_search),
-                                contentDescription = "Search",
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
+                    val categories = listOf("All", "Starred", "Photos", "Audio")
+                    categories.forEach { category ->
+                        val isSelected = selectedCategoryFilter == category
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (isSelected) (if (colors.isDark) colors.surfaceVariant else colors.surfaceCard) else colors.surface)
+                                .border(
+                                    1.dp,
+                                    if (isSelected) colors.border.copy(alpha = 0.8f) else colors.border.copy(alpha = 0.4f),
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .clickable {
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    selectedCategoryFilter = category
+                                }
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                        ) {
                             Text(
-                                text = "Search your entries…",
-                                fontSize = 13.sp,
-                                color = colors.textTertiary
+                                text = when (category) {
+                                    "All" -> "All (${entries.size})"
+                                    else -> category
+                                },
+                                style = TrovePillText.copy(
+                                    color = if (isSelected) colors.textPrimary else colors.textTertiary,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                )
                             )
                         }
                     }
 
-                    // Filter Button
-                    Box(
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(CircleShape)
-                            .background(if (selectedMoodFilter != null || selectedTagFilter != null) colors.sage.copy(alpha = 0.2f) else colors.surfaceCard)
-                            .clickable {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                showFilterSheet = true
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_filter),
-                            contentDescription = "Filter",
-                            modifier = Modifier.size(26.dp)
-                        )
+                    if (selectedMoodFilter != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(colors.sageContainer)
+                                .border(1.dp, colors.sage.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                                .clickable { selectedMoodFilter = null }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = "Mood: ${selectedMoodFilter?.title} ✕",
+                                style = TrovePillText.copy(color = colors.sage)
+                            )
+                        }
+                    }
+
+                    if (selectedTagFilter != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(colors.sageContainer)
+                                .border(1.dp, colors.sage.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                                .clickable { selectedTagFilter = null }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = "#$selectedTagFilter ✕",
+                                style = TrovePillText.copy(color = colors.sage)
+                            )
+                        }
                     }
                 }
             }
 
-            // Section Header
+            // Stats & Sort Header
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                        .padding(horizontal = 2.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Recent Entries",
-                        fontFamily = LoraFontFamily,
-                        fontSize = 17.sp,
+                        text = "${filteredEntries.size} entries",
+                        fontFamily = SansFontFamily,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = colors.textPrimary
+                        color = colors.textTertiary
                     )
 
-                    if (selectedMoodFilter != null || selectedTagFilter != null) {
-                        Text(
-                            text = "Clear filter",
-                            fontSize = 12.sp,
-                            color = colors.sage,
-                            modifier = Modifier.clickable {
-                                selectedMoodFilter = null
-                                selectedTagFilter = null
+                    Box {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.surfaceVariant.copy(alpha = 0.6f))
+                                .clickable { showSortMenu = true }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Sort: ${selectedSort.label} ▾",
+                                fontFamily = SansFontFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.sage
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showSortMenu,
+                            onDismissRequest = { showSortMenu = false },
+                            modifier = Modifier.background(colors.surfaceCard)
+                        ) {
+                            JournalSort.entries.forEach { sort ->
+                                DropdownMenuItem(
+                                    text = { Text(sort.label, fontFamily = SansFontFamily, fontSize = 13.sp) },
+                                    onClick = {
+                                        selectedSort = sort
+                                        showSortMenu = false
+                                    }
+                                )
                             }
-                        )
+                        }
                     }
                 }
             }
 
             if (filteredEntries.isEmpty()) {
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 60.dp),
-                        contentAlignment = Alignment.Center
+                    TroveCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 24.dp,
+                        backgroundColor = colors.surfaceCard
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "No entries yet",
-                                fontFamily = LoraFontFamily,
-                                fontSize = 18.sp,
-                                color = colors.textSecondary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Tap the pen below to write your first thought.",
-                                fontSize = 12.sp,
-                                color = colors.textTertiary
-                            )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp, horizontal = 20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "No entries found",
+                                    style = TroveTitle.copy(
+                                        color = colors.textPrimary,
+                                        fontSize = 16.sp
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Clear filters or write something new.",
+                                    fontFamily = SansFontFamily,
+                                    fontSize = 12.sp,
+                                    color = colors.textTertiary
+                                )
+                            }
                         }
                     }
                 }
@@ -227,7 +329,7 @@ fun JournalListScreen(
                             scope.launch { journalRepository.toggleFavorite(entry.id) }
                         },
                         onDelete = {
-                            scope.launch { journalRepository.deleteEntry(entry.id) }
+                            entryPendingDelete = entry
                         }
                     )
                 }
@@ -237,6 +339,43 @@ fun JournalListScreen(
                 Spacer(modifier = Modifier.height(90.dp))
             }
         }
+    }
+
+    entryPendingDelete?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { entryPendingDelete = null },
+            containerColor = colors.surfaceCard,
+            title = {
+                Text(
+                    text = "Delete this entry?",
+                    style = TroveTitle.copy(color = colors.textPrimary)
+                )
+            },
+            text = {
+                Text(
+                    text = "“${pending.displayTitle}” will be permanently deleted.",
+                    fontFamily = SansFontFamily,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = colors.textSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch { journalRepository.deleteEntry(pending.id) }
+                        entryPendingDelete = null
+                    }
+                ) {
+                    Text("Delete", color = colors.danger, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { entryPendingDelete = null }) {
+                    Text("Keep", color = colors.textSecondary)
+                }
+            }
+        )
     }
 
     if (showFilterSheet) {
@@ -251,22 +390,21 @@ fun JournalListScreen(
                     .padding(horizontal = 24.dp, vertical = 16.dp)
             ) {
                 Text(
-                    text = "Filter Journal",
-                    fontFamily = LoraFontFamily,
-                    fontSize = 20.sp,
-                    color = colors.textPrimary
+                    text = "Filter",
+                    style = TroveTitle.copy(fontSize = 18.sp, color = colors.textPrimary)
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
                     text = "By Mood",
+                    fontFamily = SansFontFamily,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.textSecondary
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -278,15 +416,17 @@ fun JournalListScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
+                                .background(if (isSelected) colors.sageContainer else Color.Transparent)
                                 .clickable {
                                     selectedMoodFilter = if (isSelected) null else mood
                                 }
-                                .padding(4.dp)
+                                .padding(6.dp)
                         ) {
-                            MoodBadge(mood = mood, size = 42.dp)
+                            MoodBadge(mood = mood, size = 38.dp)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = mood.title,
+                                fontFamily = SansFontFamily,
                                 fontSize = 11.sp,
                                 color = if (isSelected) colors.sage else colors.textSecondary,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
@@ -295,37 +435,33 @@ fun JournalListScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                if (availableTags.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                Text(
-                    text = "By Tag",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.textSecondary
-                )
+                    Text(
+                        text = "By Tag",
+                        fontFamily = SansFontFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textSecondary
+                    )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                val availableTags = listOf("clarity", "reflection", "growth", "gratitude", "peace", "self-care")
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    availableTags.take(4).forEach { tag ->
-                        val isSelected = selectedTagFilter == tag
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (isSelected) colors.sage else colors.surfaceVariant)
-                                .clickable {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        availableTags.forEach { tag ->
+                            val isSelected = selectedTagFilter == tag
+                            TagPill(
+                                tag = tag,
+                                isSelected = isSelected,
+                                onClick = {
                                     selectedTagFilter = if (isSelected) null else tag
                                 }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = "#$tag",
-                                fontSize = 11.sp,
-                                color = if (isSelected) Color.White else colors.textPrimary
                             )
                         }
                     }
@@ -340,13 +476,15 @@ fun JournalListScreen(
 @Composable
 fun JournalEntryCard(
     entry: JournalEntry,
-    onClick: UnitFunction = {},
-    onToggleFavorite: UnitFunction = {},
-    onDelete: UnitFunction = {},
+    highlightQuery: String? = null,
+    onClick: () -> Unit = {},
+    onToggleFavorite: () -> Unit = {},
+    onDelete: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalTroveColors.current
     var menuExpanded by remember { mutableStateOf(false) }
+    val moodType = MoodType.fromKey(entry.mood)
 
     TroveCard(
         modifier = modifier.fillMaxWidth(),
@@ -354,95 +492,205 @@ fun JournalEntryCard(
         backgroundColor = colors.surfaceCard,
         onClick = onClick
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(18.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 12.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = DateFormatter.formatEntryDate(entry.createdAt),
-                    fontSize = 11.sp,
-                    color = colors.textTertiary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (moodType != null) {
+                        MoodBadge(mood = moodType, size = 26.dp)
+                    }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = DateFormatter.formatEntryDate(entry.createdAt),
+                        style = JournalMeta.copy(color = colors.textTertiary)
+                    )
+                }
 
-                Text(
-                    text = entry.displayTitle,
-                    fontFamily = LoraFontFamily,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (entry.favorite) {
+                        Icon(
+                            imageVector = Icons.Filled.Favorite,
+                            contentDescription = "Starred",
+                            tint = colors.coral,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable { onToggleFavorite() }
+                        )
+                    }
+
+                    Box {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Options",
+                            tint = colors.textTertiary,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clickable { menuExpanded = true }
+                        )
+
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                            modifier = Modifier.background(colors.surfaceCard)
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (entry.favorite) "Unfavorite" else "Favorite",
+                                        fontFamily = SansFontFamily,
+                                        fontSize = 13.sp
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onToggleFavorite()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Delete entry",
+                                        fontFamily = SansFontFamily,
+                                        fontSize = 13.sp,
+                                        color = colors.danger
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onDelete()
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = highlightMatches(entry.displayTitle, highlightQuery, colors.sage.copy(alpha = 0.25f)),
+                style = JournalTitle.copy(
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                    lineHeight = 22.sp,
+                    color = colors.textPrimary
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
 
+            if (entry.excerpt.isNotBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
-
                 Text(
-                    text = entry.excerpt,
-                    fontSize = 12.sp,
-                    color = colors.textSecondary,
-                    lineHeight = 16.sp,
-                    maxLines = 2,
+                    text = highlightMatches(entry.excerpt, highlightQuery, colors.sage.copy(alpha = 0.25f)),
+                    style = JournalBody.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = colors.textSecondary
+                    ),
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box {
-                    Text(
-                        text = "•••",
-                        fontSize = 14.sp,
-                        color = colors.textTertiary,
-                        modifier = Modifier
-                            .clickable { menuExpanded = true }
-                            .padding(4.dp)
-                    )
-
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                        modifier = Modifier.background(colors.surfaceCard)
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(if (entry.favorite) "Unfavorite" else "Favorite") },
-                            onClick = {
-                                menuExpanded = false
-                                onToggleFavorite()
+            if (entry.tags.isNotEmpty() || entry.media.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (entry.media.any { it.startsWith("audio/") }) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.sageContainer.copy(alpha = 0.6f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Mic,
+                                    contentDescription = null,
+                                    tint = colors.sage,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Audio",
+                                    fontFamily = SansFontFamily,
+                                    fontSize = 10.sp,
+                                    color = colors.sage,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete Entry", color = Color(0xFFD32F2F)) },
-                            onClick = {
-                                menuExpanded = false
-                                onDelete()
-                            }
-                        )
+                        }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                    if (entry.media.any { !it.startsWith("audio/") }) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.surfaceVariant)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Image,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Photo",
+                                    fontFamily = SansFontFamily,
+                                    fontSize = 10.sp,
+                                    color = colors.textSecondary,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
 
-                val moodType = MoodType.fromKey(entry.mood)
-                if (moodType != null) {
-                    MoodBadge(mood = moodType, size = 36.dp)
-                } else {
-                    Spacer(modifier = Modifier.size(36.dp))
+                    entry.tags.take(3).forEach { tag ->
+                        TagPill(tag = tag)
+                    }
                 }
             }
         }
     }
 }
 
-typealias UnitFunction = () -> Unit
+private fun highlightMatches(text: String, query: String?, highlightColor: Color) = buildAnnotatedString {
+    val needle = query?.trim().orEmpty()
+    if (needle.isEmpty()) {
+        append(text)
+        return@buildAnnotatedString
+    }
+
+    var cursor = 0
+    while (cursor < text.length) {
+        val match = text.indexOf(needle, startIndex = cursor, ignoreCase = true)
+        if (match < 0) {
+            append(text.substring(cursor))
+            break
+        }
+        append(text.substring(cursor, match))
+        pushStyle(SpanStyle(background = highlightColor, fontWeight = FontWeight.SemiBold))
+        append(text.substring(match, match + needle.length))
+        pop()
+        cursor = match + needle.length
+    }
+}

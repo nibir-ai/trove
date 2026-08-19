@@ -2,7 +2,6 @@ package com.trove.journal.ui.detail
 
 import android.content.Intent
 import android.view.HapticFeedbackConstants
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,16 +14,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -43,32 +42,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import com.trove.journal.R
-import com.trove.journal.backup.ExportFormat
 import com.trove.journal.backup.ExportService
 import com.trove.journal.data.local.FileStorageService
 import com.trove.journal.data.local.JournalRepository
-import com.trove.journal.data.models.JournalEntry
 import com.trove.journal.data.models.MoodType
-import com.trove.journal.ui.components.MoodBadge
 import com.trove.journal.ui.components.InlineAudioPlayerCard
 import com.trove.journal.ui.components.InlineImageCard
-import com.trove.journal.ui.theme.LoraFontFamily
-import com.trove.journal.ui.theme.SansFontFamily
+import com.trove.journal.ui.components.MoodBadge
+import com.trove.journal.ui.components.TagPill
+import com.trove.journal.ui.components.TroveIconButton
+import com.trove.journal.ui.components.TroveTopBar
+import com.trove.journal.ui.composer.RichTextHelper
+import com.trove.journal.ui.theme.JournalBody
+import com.trove.journal.ui.theme.JournalTitle
 import com.trove.journal.ui.theme.LocalTroveColors
+import com.trove.journal.ui.theme.SansFontFamily
+import com.trove.journal.ui.theme.TroveTitle
 import com.trove.journal.util.DateFormatter
 import kotlinx.coroutines.launch
 import java.io.File
@@ -95,13 +92,20 @@ fun EntryDetailScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     if (entry == null) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.bg),
-            contentAlignment = Alignment.Center
+                .background(colors.bg)
         ) {
-            Text(text = "Entry not found", color = colors.textSecondary)
+            TroveTopBar(title = "Journal", onBackClick = onNavigateBack)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "Entry not found", fontFamily = SansFontFamily, color = colors.textSecondary)
+            }
         }
         return
     }
@@ -114,147 +118,109 @@ fun EntryDetailScreen(
             .background(colors.bg)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
+            modifier = Modifier.fillMaxSize()
         ) {
-            // Top App Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Back Button
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable { onNavigateBack() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_back),
-                        contentDescription = "Back",
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+            TroveTopBar(
+                onBackClick = onNavigateBack,
+                endContent = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TroveIconButton(
+                            icon = if (entry.favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = "Favorite",
+                            onClick = { scope.launch { journalRepository.toggleFavorite(entry.id) } },
+                            tint = if (entry.favorite) colors.coral else colors.textPrimary
+                        )
 
-                // Actions: Share & More Menu
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .clickable {
+                        TroveIconButton(
+                            icon = Icons.Default.Share,
+                            contentDescription = "Share",
+                            onClick = {
                                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
                                     putExtra(
                                         Intent.EXTRA_TEXT,
-                                        "${entry.displayTitle}\n\n${entry.content}\n\n— Trove Journal"
+                                        "${entry.displayTitle}\n\n${entry.content}"
                                     )
                                 }
-                                context.startActivity(Intent.createChooser(sendIntent, "Share Entry"))
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = "Share",
-                            tint = colors.textPrimary,
-                            modifier = Modifier.size(22.dp)
+                                context.startActivity(Intent.createChooser(sendIntent, "Share entry"))
+                            }
                         )
-                    }
 
-                    Box {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .clickable { menuExpanded = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
+                        Box {
+                            TroveIconButton(
+                                icon = Icons.Default.MoreVert,
                                 contentDescription = "More",
-                                tint = colors.textPrimary,
-                                modifier = Modifier.size(22.dp)
+                                onClick = { menuExpanded = true }
                             )
-                        }
 
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                            modifier = Modifier.background(colors.surfaceCard)
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(if (entry.favorite) "Unfavorite" else "Favorite") },
-                                onClick = {
-                                    menuExpanded = false
-                                    scope.launch { journalRepository.toggleFavorite(entry.id) }
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Export Markdown") },
-                                onClick = {
-                                    menuExpanded = false
-                                    scope.launch {
-                                        val result = exportService.exportJournal(ExportFormat.MARKDOWN_BUNDLE)
-                                        if (result.isSuccess) {
-                                            exportService.shareExportedFile(result.getOrThrow())
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                                modifier = Modifier.background(colors.surfaceCard)
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Export as Markdown", fontFamily = SansFontFamily, fontSize = 13.sp) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        scope.launch {
+                                            val result = exportService.exportEntry(entry)
+                                            if (result.isSuccess) {
+                                                exportService.shareExportedFile(result.getOrThrow())
+                                            }
                                         }
                                     }
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Delete Entry", color = Color(0xFFD32F2F)) },
-                                onClick = {
-                                    menuExpanded = false
-                                    showDeleteConfirm = true
-                                }
-                            )
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Delete entry", fontFamily = SansFontFamily, fontSize = 13.sp, color = colors.danger) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        showDeleteConfirm = true
+                                    }
+                                )
+                            }
                         }
                     }
                 }
-            }
+            )
 
-            // Scrollable Entry Content
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
                     .padding(horizontal = 24.dp, vertical = 8.dp)
             ) {
-                // Header Title
                 Text(
                     text = entry.displayTitle,
-                    fontFamily = LoraFontFamily,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.textPrimary,
-                    lineHeight = 34.sp
+                    style = JournalTitle.copy(
+                        fontSize = 26.sp,
+                        lineHeight = 34.sp,
+                        color = colors.textPrimary
+                    )
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Mood and Date
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     if (moodType != null) {
-                        MoodBadge(mood = moodType, size = 30.dp)
-                        Spacer(modifier = Modifier.width(8.dp))
+                        MoodBadge(mood = moodType, size = 26.dp)
                         Text(
                             text = moodType.title,
-                            fontSize = 13.sp,
+                            fontFamily = SansFontFamily,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.sage
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
                         Text(text = "•", fontSize = 12.sp, color = colors.textTertiary)
-                        Spacer(modifier = Modifier.width(10.dp))
                     }
                     Text(
                         text = DateFormatter.formatDateTime(entry.createdAt),
+                        fontFamily = SansFontFamily,
                         fontSize = 12.sp,
                         color = colors.textTertiary
                     )
@@ -262,190 +228,101 @@ fun EntryDetailScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Tag Pills
                 if (entry.tags.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         entry.tags.forEach { tag ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(colors.surfaceVariant)
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "#$tag",
-                                    fontSize = 11.sp,
-                                    color = colors.textSecondary
-                                )
-                            }
+                            TagPill(tag = tag)
                         }
                     }
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                // Attached media images if present
-                if (entry.media.isNotEmpty()) {
-                    Row(
+                val unplacedMedia = entry.media.filter { relPath ->
+                    !relPath.startsWith("audio/") && !entry.content.contains(relPath)
+                }
+                if (unplacedMedia.isNotEmpty()) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 18.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        entry.media.forEach { relPath ->
+                        unplacedMedia.forEach { relPath ->
                             val file = File(fileStorageService.rootDir, relPath)
-                            Box(
-                                modifier = Modifier
-                                    .size(110.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                            ) {
-                                AsyncImage(
-                                    model = file,
-                                    contentDescription = "Attached Photo",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
+                            if (file.exists()) {
+                                InlineImageCard(imageFile = file)
                             }
                         }
                     }
                 }
 
-                // Body content formatted cleanly with interactive checkboxes and comfortable spacing
-                val lines = entry.content.split("\n")
+                val lines = remember(entry.content) { entry.content.split("\n") }
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     lines.forEachIndexed { index, line ->
                         val trimmed = line.trimStart()
+                        val checkbox = RichTextHelper.parseCheckboxLine(trimmed)
+
                         when {
-                            trimmed.startsWith("- [ ] ") || trimmed.startsWith("☐   ") || trimmed.startsWith("☐ ") -> {
-                                val textContent = when {
-                                    trimmed.startsWith("- [ ] ") -> trimmed.removePrefix("- [ ] ")
-                                    trimmed.startsWith("☐   ") -> trimmed.removePrefix("☐   ")
-                                    else -> trimmed.removePrefix("☐ ")
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                            val newLines = lines.toMutableList()
-                                            newLines[index] = "- [x] $textContent"
-                                            val updated = entry.copy(content = newLines.joinToString("\n"))
-                                            scope.launch { journalRepository.saveEntry(updated) }
+                            checkbox != null -> {
+                                CheckboxLineRow(
+                                    checked = checkbox.checked,
+                                    content = RichTextHelper.markdownToAnnotatedString(checkbox.content),
+                                    onToggle = {
+                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        val newLines = lines.toMutableList()
+                                        newLines[index] = if (checkbox.checked) {
+                                            "- [ ] ${checkbox.content}"
+                                        } else {
+                                            "- [x] ${checkbox.content}"
                                         }
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "☐",
-                                        fontFamily = SansFontFamily,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.sage
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Text(
-                                        text = parseInlineMarkdown(textContent),
-                                        fontFamily = SansFontFamily,
-                                        fontSize = 15.sp,
-                                        lineHeight = 24.sp,
-                                        letterSpacing = 0.3.sp,
-                                        color = colors.textPrimary
-                                    )
-                                }
-                            }
-                            trimmed.startsWith("- [x] ") || trimmed.startsWith("- [X] ") || trimmed.startsWith("☑   ") || trimmed.startsWith("☑ ") -> {
-                                val textContent = when {
-                                    trimmed.startsWith("- [x] ") -> trimmed.removePrefix("- [x] ")
-                                    trimmed.startsWith("- [X] ") -> trimmed.removePrefix("- [X] ")
-                                    trimmed.startsWith("☑   ") -> trimmed.removePrefix("☑   ")
-                                    else -> trimmed.removePrefix("☑ ")
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                            val newLines = lines.toMutableList()
-                                            newLines[index] = "- [ ] $textContent"
-                                            val updated = entry.copy(content = newLines.joinToString("\n"))
-                                            scope.launch { journalRepository.saveEntry(updated) }
-                                        }
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "☑",
-                                        fontFamily = SansFontFamily,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.sage
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Text(
-                                        text = parseInlineMarkdown(textContent),
-                                        fontFamily = SansFontFamily,
-                                        fontSize = 15.sp,
-                                        lineHeight = 24.sp,
-                                        letterSpacing = 0.3.sp,
-                                        color = colors.textTertiary,
-                                        textDecoration = TextDecoration.LineThrough
-                                    )
-                                }
+                                        val updated = entry.copy(content = newLines.joinToString("\n"))
+                                        scope.launch { journalRepository.saveEntry(updated) }
+                                    }
+                                )
                             }
                             trimmed.startsWith("> ") -> {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .padding(vertical = 2.dp)
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(colors.surfaceVariant.copy(alpha = 0.5f))
-                                        .padding(12.dp)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
                                 ) {
                                     Text(
-                                        text = parseInlineMarkdown(trimmed.removePrefix("> ")),
-                                        fontFamily = SansFontFamily,
-                                        fontSize = 15.sp,
-                                        fontStyle = FontStyle.Italic,
-                                        letterSpacing = 0.3.sp,
-                                        color = colors.sage,
-                                        lineHeight = 24.sp
+                                        text = RichTextHelper.markdownToAnnotatedString(trimmed),
+                                        style = JournalBody.copy(color = colors.textPrimary)
                                     )
                                 }
                             }
-                            trimmed.startsWith("![") && trimmed.contains("](") -> {
-                                val path = trimmed.substringAfter("](").substringBefore(")")
-                                val file = File(fileStorageService.rootDir, path)
+                            line.trim().startsWith("![Photo](") && line.trim().endsWith(")") -> {
+                                val relPath = line.trim().removePrefix("![Photo](").removeSuffix(")")
+                                val file = File(fileStorageService.rootDir, relPath)
                                 if (file.exists()) {
-                                    InlineImageCard(
-                                        imageFile = file,
-                                        modifier = Modifier.padding(vertical = 4.dp)
-                                    )
+                                    InlineImageCard(imageFile = file)
                                 }
                             }
-                            trimmed.contains("(audio/") || trimmed.startsWith("🎙️") -> {
-                                val path = if (trimmed.contains("](")) trimmed.substringAfter("](").substringBefore(")") else ""
-                                val file = File(fileStorageService.rootDir, path)
+                            line.trim().startsWith("🎙️ [Voice Note (") -> {
+                                val relPath = line.substringAfter("](").substringBefore(")")
+                                val durationText = line.substringAfter("🎙️ [Voice Note (").substringBefore(")]")
+                                val file = File(fileStorageService.rootDir, relPath)
                                 if (file.exists()) {
-                                    InlineAudioPlayerCard(
-                                        audioFile = file,
-                                        modifier = Modifier.padding(vertical = 4.dp)
-                                    )
+                                    InlineAudioPlayerCard(audioFile = file, title = "Voice Note ($durationText)")
                                 }
+                            }
+                            line.isBlank() -> {
+                                Spacer(modifier = Modifier.height(6.dp))
                             }
                             else -> {
                                 Text(
-                                    text = com.trove.journal.ui.composer.RichTextHelper.markdownToAnnotatedString(line),
-                                    fontFamily = SansFontFamily,
-                                    fontSize = 15.sp,
-                                    color = colors.textPrimary,
-                                    lineHeight = 26.sp,
-                                    letterSpacing = 0.3.sp,
+                                    text = RichTextHelper.markdownToAnnotatedString(line),
+                                    style = JournalBody.copy(color = colors.textPrimary),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -457,7 +334,6 @@ fun EntryDetailScreen(
             }
         }
 
-        // Floating Edit Pen FAB
         FloatingActionButton(
             onClick = { onNavigateToEdit(entry.id) },
             containerColor = colors.sage,
@@ -470,7 +346,7 @@ fun EntryDetailScreen(
         ) {
             Icon(
                 imageVector = Icons.Default.Edit,
-                contentDescription = "Edit Entry",
+                contentDescription = "Edit entry",
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -479,8 +355,9 @@ fun EntryDetailScreen(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete Entry?", fontFamily = LoraFontFamily) },
-            text = { Text("This entry will be permanently removed from your journal files.") },
+            containerColor = colors.surfaceCard,
+            title = { Text("Delete this entry?", style = TroveTitle.copy(color = colors.textPrimary)) },
+            text = { Text("“${entry.displayTitle}” will be permanently deleted.", fontFamily = SansFontFamily, fontSize = 13.sp, color = colors.textSecondary) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -491,67 +368,47 @@ fun EntryDetailScreen(
                         }
                     }
                 ) {
-                    Text("Delete", color = Color(0xFFD32F2F))
+                    Text("Delete", color = colors.danger, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text("Keep", color = colors.textSecondary)
                 }
             }
         )
     }
 }
 
-fun parseInlineMarkdown(text: String): AnnotatedString {
-    return buildAnnotatedString {
-        var cursor = 0
-        while (cursor < text.length) {
-            when {
-                // Bold: **text**
-                text.startsWith("**", cursor) -> {
-                    val end = text.indexOf("**", cursor + 2)
-                    if (end != -1) {
-                        pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
-                        append(text.substring(cursor + 2, end))
-                        pop()
-                        cursor = end + 2
-                    } else {
-                        append(text[cursor])
-                        cursor++
-                    }
-                }
-                // Underline: <u>text</u>
-                text.startsWith("<u>", cursor) -> {
-                    val end = text.indexOf("</u>", cursor + 3)
-                    if (end != -1) {
-                        pushStyle(SpanStyle(textDecoration = TextDecoration.Underline))
-                        append(text.substring(cursor + 3, end))
-                        pop()
-                        cursor = end + 4
-                    } else {
-                        append(text[cursor])
-                        cursor++
-                    }
-                }
-                // Italic: *text*
-                text.startsWith("*", cursor) -> {
-                    val end = text.indexOf("*", cursor + 1)
-                    if (end != -1) {
-                        pushStyle(SpanStyle(fontStyle = FontStyle.Italic))
-                        append(text.substring(cursor + 1, end))
-                        pop()
-                        cursor = end + 1
-                    } else {
-                        append(text[cursor])
-                        cursor++
-                    }
-                }
-                else -> {
-                    append(text[cursor])
-                    cursor++
-                }
-            }
-        }
+@Composable
+private fun CheckboxLineRow(
+    checked: Boolean,
+    content: androidx.compose.ui.text.AnnotatedString,
+    onToggle: () -> Unit
+) {
+    val colors = LocalTroveColors.current
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onToggle)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = if (checked) "☑" else "☐",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = colors.sage
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = content,
+            style = JournalBody.copy(
+                color = if (checked) colors.textTertiary else colors.textPrimary,
+                textDecoration = if (checked) TextDecoration.LineThrough else null
+            )
+        )
     }
 }

@@ -2,9 +2,17 @@ package com.trove.journal.ui.composer
 
 import android.net.Uri
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,9 +21,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextLayoutResult
@@ -42,8 +50,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.FormatBold
 import androidx.compose.material.icons.outlined.FormatItalic
@@ -54,6 +61,8 @@ import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -64,6 +73,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,7 +90,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -95,6 +105,8 @@ import com.trove.journal.data.models.MoodType
 import com.trove.journal.ui.components.MoodBadge
 import com.trove.journal.ui.components.InlineAudioPlayerCard
 import com.trove.journal.ui.components.InlineImageCard
+import com.trove.journal.ui.theme.JournalBody
+import com.trove.journal.ui.theme.JournalTitle
 import com.trove.journal.ui.theme.LoraFontFamily
 import com.trove.journal.ui.theme.SansFontFamily
 import com.trove.journal.ui.theme.LocalTroveColors
@@ -106,6 +118,9 @@ import java.io.File
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+
+/** Quiet autosave states shown in the composer top bar. */
+private enum class SaveStatus { IDLE, SAVING, SAVED }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,10 +139,10 @@ fun NewEntryScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
-    val formatToolbarScrollState = rememberScrollState()
 
     val initialEntryId = remember { entryId ?: UUID.randomUUID().toString() }
-    val initialDate = remember { DateFormatter.nowIsoString() }
+    var entryCreatedAt by remember { mutableStateOf(DateFormatter.nowIsoString()) }
+    var entryFavorite by remember { mutableStateOf(false) }
 
     var title by remember { mutableStateOf("") }
     var blocks by remember { mutableStateOf<List<JournalBlock>>(listOf(JournalBlock.Text())) }
@@ -148,6 +163,7 @@ fun NewEntryScreen(
     var showTagSheet by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
     var locationInput by remember { mutableStateOf("") }
+    var showToolbarOverflow by remember { mutableStateOf(false) }
 
     val attachedPrompt = remember(promptId) {
         if (promptId != null) discoverRepository.getPromptById(promptId) else null
@@ -255,6 +271,8 @@ fun NewEntryScreen(
                 tags = existing.tags
                 location = existing.location
                 mediaPaths = existing.media
+                entryCreatedAt = existing.createdAt
+                entryFavorite = existing.favorite
             }
         } else if (attachedPrompt != null) {
             title = attachedPrompt.title
@@ -266,17 +284,28 @@ fun NewEntryScreen(
 
     var debounceJob by remember { mutableStateOf<Job?>(null) }
 
+    // Autosave whisper state: drives the quiet "Saving… / Saved" top-bar indicator
+    var saveStatus by remember { mutableStateOf(SaveStatus.IDLE) }
+
     fun triggerAutosave() {
         if (!isLoaded) return
         val markdown = RichTextHelper.blocksToMarkdown(blocks)
-        if (title.isBlank() && markdown.isBlank() && mediaPaths.isEmpty()) return
+        val currentMedia = blocks.mapNotNull { block ->
+            when (block) {
+                is JournalBlock.Image -> block.relativePath
+                is JournalBlock.Audio -> block.relativePath
+                else -> null
+            }
+        }.ifEmpty { mediaPaths }
+        if (title.isBlank() && markdown.isBlank() && currentMedia.isEmpty()) return
 
         debounceJob?.cancel()
+        saveStatus = SaveStatus.SAVING
         debounceJob = scope.launch {
             delay(1200)
             val entry = JournalEntry(
                 id = initialEntryId,
-                createdAt = initialDate,
+                createdAt = entryCreatedAt,
                 updatedAt = ZonedDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
                 title = title.ifBlank { null },
                 content = markdown,
@@ -284,9 +313,11 @@ fun NewEntryScreen(
                 tags = tags,
                 promptId = promptId,
                 location = location,
-                media = mediaPaths
+                favorite = entryFavorite,
+                media = currentMedia
             )
             journalRepository.saveEntry(entry)
+            saveStatus = SaveStatus.SAVED
         }
     }
 
@@ -330,10 +361,17 @@ fun NewEntryScreen(
         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         scope.launch {
             val markdown = RichTextHelper.blocksToMarkdown(blocks)
-            if (title.isNotBlank() || markdown.isNotBlank() || mediaPaths.isNotEmpty()) {
+            val currentMedia = blocks.mapNotNull { block ->
+                when (block) {
+                    is JournalBlock.Image -> block.relativePath
+                    is JournalBlock.Audio -> block.relativePath
+                    else -> null
+                }
+            }.ifEmpty { mediaPaths }
+            if (title.isNotBlank() || markdown.isNotBlank() || currentMedia.isNotEmpty()) {
                 val entry = JournalEntry(
                     id = initialEntryId,
-                    createdAt = initialDate,
+                    createdAt = entryCreatedAt,
                     updatedAt = ZonedDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
                     title = title.ifBlank { null },
                     content = markdown,
@@ -341,13 +379,17 @@ fun NewEntryScreen(
                     tags = tags,
                     promptId = promptId,
                     location = location,
-                    media = mediaPaths
+                    favorite = entryFavorite,
+                    media = currentMedia
                 )
                 journalRepository.saveEntry(entry)
             }
             onNavigateBack()
         }
     }
+
+    // System back must flush pending autosave too — a journal never loses words
+    BackHandler { saveAndExit() }
 
     Column(
         modifier = Modifier
@@ -356,51 +398,56 @@ fun NewEntryScreen(
             .statusBarsPadding()
             .imePadding()
     ) {
-        // Top Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Close Button
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .clickable { onNavigateBack() },
+                    .background(colors.surface)
+                    .border(1.dp, colors.border.copy(alpha = 0.5f), CircleShape)
+                    .clickable { saveAndExit() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Close",
                     tint = colors.textPrimary,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
             Text(
-                text = "New Entry",
-                fontFamily = LoraFontFamily,
-                fontSize = 20.sp,
-                color = colors.textPrimary
+                text = when (saveStatus) {
+                    SaveStatus.SAVING -> "Saving…"
+                    SaveStatus.SAVED -> "Saved"
+                    SaveStatus.IDLE -> if (entryId != null) "Edit entry" else "New entry"
+                },
+                fontFamily = SansFontFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (saveStatus == SaveStatus.SAVED) colors.sage else colors.textTertiary
             )
 
-            // Save Checkmark Button (Sage pill)
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(20.dp))
                     .background(colors.sage)
-                    .clickable { saveAndExit() },
+                    .clickable { saveAndExit() }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = "Save",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
+                Text(
+                    text = "Done",
+                    fontFamily = SansFontFamily,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
                 )
             }
         }
@@ -471,39 +518,24 @@ fun NewEntryScreen(
 
                 // Date subtitle
                 Text(
-                    text = DateFormatter.formatDateTime(initialDate),
-                    fontSize = 11.sp,
+                    text = DateFormatter.formatEntryDate(entryCreatedAt),
+                    fontSize = 12.sp,
                     color = colors.textTertiary
                 )
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Title input
-            Text(
-                text = "Title",
-                fontSize = 12.sp,
-                color = colors.textTertiary
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
             BasicTextField(
                 value = title,
                 onValueChange = { title = it },
-                textStyle = TextStyle(
-                    fontFamily = LoraFontFamily,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.textPrimary
-                ),
+                textStyle = JournalTitle.copy(color = colors.textPrimary),
                 cursorBrush = SolidColor(colors.sage),
                 decorationBox = { innerTextField ->
                     if (title.isEmpty()) {
                         Text(
-                            text = "Give your entry a title…",
-                            fontFamily = LoraFontFamily,
-                            fontSize = 22.sp,
+                            text = "Title (optional)",
+                            style = JournalTitle,
                             color = colors.textTertiary
                         )
                     }
@@ -563,62 +595,11 @@ fun NewEntryScreen(
                 blocks.forEachIndexed { index, block ->
                     when (block) {
                         is JournalBlock.Text -> {
-                            var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .pointerInput(block.id) {
-                                        var lastTapTime = 0L
-                                        var tapCount = 0
-                                        var lastTapPos = Offset.Zero
-
-                                        awaitEachGesture {
-                                            val down = awaitFirstDown(pass = PointerEventPass.Initial, requireUnconsumed = false)
-                                            activeBlockId = block.id
-                                            val now = System.currentTimeMillis()
-                                            val pos = down.position
-
-                                            if (now - lastTapTime < 350L && (pos - lastTapPos).getDistance() < 120f) {
-                                                tapCount++
-                                            } else {
-                                                tapCount = 1
-                                            }
-                                            lastTapTime = now
-                                            lastTapPos = pos
-
-                                            val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
-                                            if (up != null) {
-                                                if (tapCount == 1) {
-                                                    val charOffset = textLayoutResult?.getOffsetForPosition(pos) ?: block.content.selection.start
-                                                    val toggled = RichTextHelper.toggleCheckboxAt(block.content, charOffset)
-                                                    if (toggled != null) {
-                                                        val newBlocks = blocks.toMutableList()
-                                                        newBlocks[index] = block.copy(content = toggled)
-                                                        blocks = newBlocks
-                                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                    }
-                                                } else if (tapCount == 2) {
-                                                    // Double Tap -> Select Word
-                                                    val charOffset = textLayoutResult?.getOffsetForPosition(pos) ?: block.content.selection.start
-                                                    val wordRange = RichTextHelper.getWordRangeAt(block.content.text, charOffset)
-                                                    val newBlocks = blocks.toMutableList()
-                                                    newBlocks[index] = block.copy(content = block.content.copy(selection = wordRange))
-                                                    blocks = newBlocks
-                                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                } else if (tapCount >= 3) {
-                                                    // Triple Tap -> Select All
-                                                    val newBlocks = blocks.toMutableList()
-                                                    newBlocks[index] = block.copy(content = block.content.copy(selection = TextRange(0, block.content.text.length)))
-                                                    blocks = newBlocks
-                                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                    tapCount = 0
-                                                }
-                                            }
-                                        }
-                                    }
-                            ) {
-                                BasicTextField(
-                                    value = block.content,
+                            key(block.id) {
+                                TextBlockField(
+                                    block = block,
+                                    isSingleBlock = blocks.size == 1,
+                                    onFocus = { activeBlockId = block.id },
                                     onValueChange = { newValue ->
                                         activeBlockId = block.id
                                         val formatted = RichTextHelper.onKeystrokeChange(
@@ -632,29 +613,18 @@ fun NewEntryScreen(
                                         newBlocks[index] = block.copy(content = formatted)
                                         blocks = newBlocks
                                     },
-                                    onTextLayout = { textLayoutResult = it },
-                                    textStyle = TextStyle(
-                                        fontFamily = SansFontFamily,
-                                        fontSize = 15.sp,
-                                        lineHeight = 26.sp,
-                                        letterSpacing = 0.4.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = colors.textPrimary
-                                    ),
-                                    cursorBrush = SolidColor(colors.sage),
-                                    decorationBox = { innerTextField ->
-                                        if (block.content.text.isEmpty() && blocks.size == 1) {
-                                            Text(
-                                                text = "Start writing your thoughts…",
-                                                fontFamily = SansFontFamily,
-                                                fontSize = 15.sp,
-                                                lineHeight = 24.sp,
-                                                color = colors.textTertiary
-                                            )
-                                        }
-                                        innerTextField()
+                                    onSelectRange = { range ->
+                                        val newBlocks = blocks.toMutableList()
+                                        newBlocks[index] = block.copy(content = block.content.copy(selection = range))
+                                        blocks = newBlocks
+                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     },
-                                    modifier = Modifier.fillMaxWidth()
+                                    onSelectAll = {
+                                        val newBlocks = blocks.toMutableList()
+                                        newBlocks[index] = block.copy(content = block.content.copy(selection = TextRange(0, block.content.text.length)))
+                                        blocks = newBlocks
+                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    }
                                 )
                             }
                         }
@@ -671,7 +641,10 @@ fun NewEntryScreen(
                                     },
                                     onDelete = {
                                         val newBlocks = blocks.toMutableList()
-                                        newBlocks.removeAt(index)
+                                        val removed = newBlocks.removeAt(index)
+                                        if (removed is JournalBlock.Image) {
+                                            mediaPaths = mediaPaths.filter { it != removed.relativePath }
+                                        }
                                         if (newBlocks.isEmpty()) newBlocks.add(JournalBlock.Text())
                                         blocks = newBlocks
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -687,7 +660,10 @@ fun NewEntryScreen(
                                     title = "Voice Note (${block.durationText})",
                                     onDelete = {
                                         val newBlocks = blocks.toMutableList()
-                                        newBlocks.removeAt(index)
+                                        val removed = newBlocks.removeAt(index)
+                                        if (removed is JournalBlock.Audio) {
+                                            mediaPaths = mediaPaths.filter { it != removed.relativePath }
+                                        }
                                         if (newBlocks.isEmpty()) newBlocks.add(JournalBlock.Text())
                                         blocks = newBlocks
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -723,356 +699,169 @@ fun NewEntryScreen(
             }
         }
 
-        // Live WYSIWYG Formatting Toolbar
-        Column(
+        // Floating Formatting Pill Dock
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.surface)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(formatToolbarScrollState)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Bold Button
-                val boldBg by animateColorAsState(
-                    targetValue = if (activeBold) colors.sage.copy(alpha = 0.25f) else colors.surfaceVariant,
-                    animationSpec = tween(200),
-                    label = "bold_bg"
-                )
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(boldBg)
-                        .border(
-                            width = if (activeBold) 1.5.dp else 0.dp,
-                            color = if (activeBold) colors.sage else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .clickable { handleFormatAction(RichFormatType.BOLD) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.FormatBold,
-                        contentDescription = "Bold",
-                        tint = if (activeBold) colors.sage else colors.textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                // Italic Button
-                val italicBg by animateColorAsState(
-                    targetValue = if (activeItalic) colors.sage.copy(alpha = 0.25f) else colors.surfaceVariant,
-                    animationSpec = tween(200),
-                    label = "italic_bg"
-                )
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(italicBg)
-                        .border(
-                            width = if (activeItalic) 1.5.dp else 0.dp,
-                            color = if (activeItalic) colors.sage else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .clickable { handleFormatAction(RichFormatType.ITALIC) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.FormatItalic,
-                        contentDescription = "Italic",
-                        tint = if (activeItalic) colors.sage else colors.textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                // Underline Button
-                val underlineBg by animateColorAsState(
-                    targetValue = if (activeUnderline) colors.sage.copy(alpha = 0.25f) else colors.surfaceVariant,
-                    animationSpec = tween(200),
-                    label = "underline_bg"
-                )
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(underlineBg)
-                        .border(
-                            width = if (activeUnderline) 1.5.dp else 0.dp,
-                            color = if (activeUnderline) colors.sage else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .clickable { handleFormatAction(RichFormatType.UNDERLINE) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.FormatUnderlined,
-                        contentDescription = "Underline",
-                        tint = if (activeUnderline) colors.sage else colors.textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                // Quote Button
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.surfaceVariant)
-                        .clickable { handleFormatAction(RichFormatType.QUOTE) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.FormatQuote,
-                        contentDescription = "Quote",
-                        tint = colors.textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                // Bullet List Button
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.surfaceVariant)
-                        .clickable { handleFormatAction(RichFormatType.BULLET) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.FormatListBulleted,
-                        contentDescription = "Bullet List",
-                        tint = colors.textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                // Numbered List Button
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.surfaceVariant)
-                        .clickable { handleFormatAction(RichFormatType.NUMBERED) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "1.",
-                        fontFamily = SansFontFamily,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary
-                    )
-                }
-
-                // Checkbox Button
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.surfaceVariant)
-                        .clickable { handleFormatAction(RichFormatType.CHECKBOX) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CheckBox,
-                        contentDescription = "Checkbox",
-                        tint = colors.textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            // Bottom Attachments Action Bar (Photo, Voice Note, Tags, Location)
-            if (isRecordingAudio) {
-                // Live Apple-Style Voice Recording Bar
+            if (!isRecordingAudio) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(colors.surfaceVariant.copy(alpha = 0.9f))
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(colors.surfaceCard)
+                        .border(1.dp, colors.border.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Pulsating red recording dot
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFE53935))
-                        )
-                        Text(
-                            text = String.format("Recording %d:%02d", recordingSeconds / 60, recordingSeconds % 60),
-                            fontFamily = SansFontFamily,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.textPrimary
+                    ComposerToolButton(active = activeBold, onClick = { handleFormatAction(RichFormatType.BOLD) }) {
+                        Icon(
+                            imageVector = Icons.Outlined.FormatBold,
+                            contentDescription = "Bold",
+                            tint = if (activeBold) colors.sage else colors.textPrimary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Cancel button
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(colors.surfaceCard)
-                                .clickable {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                    audioRecorderService.cancelRecording()
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
+                    ComposerToolButton(active = activeItalic, onClick = { handleFormatAction(RichFormatType.ITALIC) }) {
+                        Icon(
+                            imageVector = Icons.Outlined.FormatItalic,
+                            contentDescription = "Italic",
+                            tint = if (activeItalic) colors.sage else colors.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    ComposerToolButton(active = activeUnderline, onClick = { handleFormatAction(RichFormatType.UNDERLINE) }) {
+                        Icon(
+                            imageVector = Icons.Outlined.FormatUnderlined,
+                            contentDescription = "Underline",
+                            tint = if (activeUnderline) colors.sage else colors.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    ComposerToolButton(onClick = { handleFormatAction(RichFormatType.BULLET) }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.FormatListBulleted,
+                            contentDescription = "Bullet list",
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    ComposerToolButton(onClick = { handleFormatAction(RichFormatType.CHECKBOX) }) {
+                        Icon(
+                            imageVector = Icons.Outlined.CheckBox,
+                            contentDescription = "Checkbox",
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    ComposerToolButton(onClick = { photoPickerLauncher.launch("image/*") }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Image,
+                            contentDescription = "Add photo",
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    ComposerToolButton(onClick = { handleRecordClick() }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Mic,
+                            contentDescription = "Voice note",
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Box {
+                        ComposerToolButton(onClick = { showToolbarOverflow = true }) {
                             Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Cancel Recording",
-                                tint = colors.textSecondary,
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More options",
+                                tint = colors.textPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
 
-                        // Stop & Attach button
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(colors.sage)
-                                .clickable { handleRecordClick() }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        DropdownMenu(
+                            expanded = showToolbarOverflow,
+                            onDismissRequest = { showToolbarOverflow = false },
+                            modifier = Modifier.background(colors.surfaceCard)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
+                            DropdownMenuItem(
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.FormatQuote, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text("Quote", color = colors.textPrimary, fontSize = 13.sp)
+                                    }
+                                },
+                                onClick = {
+                                    showToolbarOverflow = false
+                                    handleFormatAction(RichFormatType.QUOTE)
+                                }
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Attach",
-                                fontFamily = SansFontFamily,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
+                            DropdownMenuItem(
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("1.", fontFamily = SansFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text("Numbered list", color = colors.textPrimary, fontSize = 13.sp)
+                                    }
+                                },
+                                onClick = {
+                                    showToolbarOverflow = false
+                                    handleFormatAction(RichFormatType.NUMBERED)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.LocalOffer, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(if (tags.isNotEmpty()) "Tags (${tags.size})" else "Tags", color = colors.textPrimary, fontSize = 13.sp)
+                                    }
+                                },
+                                onClick = {
+                                    showToolbarOverflow = false
+                                    showTagSheet = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.Place, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(location ?: "Location", color = colors.textPrimary, fontSize = 13.sp, maxLines = 1)
+                                    }
+                                },
+                                onClick = {
+                                    showToolbarOverflow = false
+                                    showLocationDialog = true
+                                }
                             )
                         }
                     }
                 }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Add Photo Action
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { photoPickerLauncher.launch("image/*") }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Image,
-                            contentDescription = "Add Photo",
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Photo",
-                            fontFamily = SansFontFamily,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.textSecondary
-                        )
-                    }
+            }
 
-                    // Add Voice Note Action
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { handleRecordClick() }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Mic,
-                            contentDescription = "Voice Note",
-                            tint = colors.sage,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Audio",
-                            fontFamily = SansFontFamily,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.sage
-                        )
-                    }
-
-                    // Tags Action
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { showTagSheet = true }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.LocalOffer,
-                            contentDescription = "Tags",
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (tags.isNotEmpty()) "${tags.size} Tags" else "Tags",
-                            fontFamily = SansFontFamily,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.textSecondary
-                        )
-                    }
-
-                    // Location Action
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { showLocationDialog = true }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Place,
-                            contentDescription = "Location",
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = location?.take(10) ?: "Location",
-                            fontFamily = SansFontFamily,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.textSecondary
-                        )
-                    }
-                }
+            // Live recording bar replaces the toolbar while capturing audio
+            if (isRecordingAudio) {
+                RecordingBar(
+                    recordingSeconds = recordingSeconds,
+                    amplitude = (recordingAmplitude / 32767f).coerceIn(0f, 1f),
+                    onCancel = {
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        audioRecorderService.cancelRecording()
+                    },
+                    onAttach = { handleRecordClick() }
+                )
             }
         }
     }
@@ -1255,5 +1044,225 @@ fun NewEntryScreen(
                 }
             }
         )
+    }
+}
+
+/** Compact 36.dp composer toolbar button with a quiet active (sage) state. */
+@Composable
+private fun ComposerToolButton(
+    onClick: () -> Unit,
+    active: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val colors = LocalTroveColors.current
+    val view = LocalView.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.88f else 1.0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "tool_scale"
+    )
+
+    val bg by animateColorAsState(
+        targetValue = if (active) colors.sage.copy(alpha = 0.25f) else Color.Transparent,
+        animationSpec = tween(200),
+        label = "tool_bg"
+    )
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .border(
+                width = if (active) 1.5.dp else 0.dp,
+                color = if (active) colors.sage else Color.Transparent,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null
+            ) {
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun TextBlockField(
+    block: JournalBlock.Text,
+    isSingleBlock: Boolean,
+    onFocus: () -> Unit,
+    onValueChange: (TextFieldValue) -> Unit,
+    onSelectRange: (TextRange) -> Unit,
+    onSelectAll: () -> Unit
+) {
+    val colors = LocalTroveColors.current
+    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(block.id) {
+                var lastTapTime = 0L
+                var tapCount = 0
+
+                awaitEachGesture {
+                    val down = awaitFirstDown(pass = PointerEventPass.Initial, requireUnconsumed = false)
+                    onFocus()
+                    val now = System.currentTimeMillis()
+                    if (now - lastTapTime < 350L) tapCount++ else tapCount = 1
+                    lastTapTime = now
+
+                    val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                    if (up != null) {
+                        if (tapCount == 2) {
+                            val charOffset = textLayoutResult?.getOffsetForPosition(down.position)
+                                ?: block.content.selection.start
+                            onSelectRange(RichTextHelper.getWordRangeAt(block.content.text, charOffset))
+                        } else if (tapCount >= 3) {
+                            onSelectAll()
+                            tapCount = 0
+                        }
+                    }
+                }
+            }
+    ) {
+        BasicTextField(
+            value = block.content,
+            onValueChange = onValueChange,
+            onTextLayout = { textLayoutResult = it },
+            textStyle = JournalBody.copy(color = colors.textPrimary),
+            cursorBrush = SolidColor(colors.sage),
+            decorationBox = { innerTextField ->
+                if (block.content.text.isEmpty() && isSingleBlock) {
+                    Text(
+                        text = "Start writing…",
+                        style = JournalBody,
+                        color = colors.textTertiary
+                    )
+                }
+                innerTextField()
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun RecordingBar(
+    recordingSeconds: Int,
+    amplitude: Float,
+    onCancel: () -> Unit,
+    onAttach: () -> Unit
+) {
+    val colors = LocalTroveColors.current
+    val samples = remember { mutableStateListOf<Float>() }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            samples.add(amplitude.coerceIn(0.06f, 1f))
+            if (samples.size > 24) samples.removeAt(0)
+            delay(90)
+        }
+    }
+
+    val pulse = rememberInfiniteTransition(label = "rec_pulse")
+    val dotAlpha by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.2f,
+        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+        label = "rec_dot_alpha"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(colors.surfaceCard)
+            .border(1.dp, colors.danger.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .clip(CircleShape)
+                .background(colors.danger.copy(alpha = dotAlpha))
+        )
+
+        Text(
+            text = String.format("%d:%02d", recordingSeconds / 60, recordingSeconds % 60),
+            fontFamily = SansFontFamily,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.textPrimary,
+            modifier = Modifier.width(38.dp)
+        )
+
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val display = if (samples.isEmpty()) List(24) { 0.3f } else samples.toList()
+            display.forEach { sample ->
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height((6 + sample * 18).dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(colors.sage.copy(alpha = 0.3f + sample * 0.7f))
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceVariant)
+                .clickable(onClick = onCancel),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Cancel recording",
+                tint = colors.textSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.sage)
+                .clickable(onClick = onAttach)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Attach",
+                fontFamily = SansFontFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White
+            )
+        }
     }
 }

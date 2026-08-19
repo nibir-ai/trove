@@ -19,10 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -58,15 +57,22 @@ import com.trove.journal.R
 import com.trove.journal.data.local.DiscoverRepository
 import com.trove.journal.data.local.JournalRepository
 import com.trove.journal.data.local.MoodRepository
-import com.trove.journal.data.local.PreferencesRepository
 import com.trove.journal.data.models.MoodType
 import com.trove.journal.ui.components.MoodBadge
 import com.trove.journal.ui.components.TroveCard
 import com.trove.journal.ui.components.TroveTopBar
 import com.trove.journal.ui.journal.JournalEntryCard
-import com.trove.journal.ui.theme.LoraFontFamily
-import com.trove.journal.ui.theme.SansFontFamily
 import com.trove.journal.ui.theme.LocalTroveColors
+import com.trove.journal.ui.theme.LoraFontFamily
+import com.trove.journal.ui.theme.MoodGoodColor
+import com.trove.journal.ui.theme.MoodGreatColor
+import com.trove.journal.ui.theme.MoodLowColor
+import com.trove.journal.ui.theme.MoodOkayColor
+import com.trove.journal.ui.theme.MoodStrugglingColor
+import com.trove.journal.ui.theme.SansFontFamily
+import com.trove.journal.ui.theme.TroveHeadline
+import com.trove.journal.ui.theme.TroveOverline
+import com.trove.journal.ui.theme.TroveTitle
 import com.trove.journal.util.DateFormatter
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -78,15 +84,12 @@ fun CalendarInsightsScreen(
     journalRepository: JournalRepository,
     moodRepository: MoodRepository,
     discoverRepository: DiscoverRepository,
-    preferencesRepository: PreferencesRepository,
-    onMenuClick: () -> Unit,
     onNavigateToDetail: (String) -> Unit,
     onNavigateToPromptDetail: (String) -> Unit
 ) {
     val colors = LocalTroveColors.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    val scrollState = rememberScrollState()
 
     val entries by journalRepository.entries.collectAsState()
     val moodHistory by moodRepository.moodHistory.collectAsState()
@@ -99,6 +102,8 @@ fun CalendarInsightsScreen(
     val daysInMonth = currentYearMonth.lengthOfMonth()
     val firstDayOfWeek = currentYearMonth.atDay(1).dayOfWeek.value % 7
 
+    val entriesByDate = remember(entries) { entries.groupBy { it.createdAt.take(10) } }
+
     val monthlyMoodCounts = remember(currentYearMonth, moodHistory) {
         moodRepository.getMonthlyDistribution(currentYearMonth.atDay(1))
     }
@@ -107,9 +112,8 @@ fun CalendarInsightsScreen(
         monthlyMoodCounts.filter { it.value > 0 }.maxByOrNull { it.value }?.key ?: MoodType.GOOD
     }
 
-    val selectedDayEntries = remember(entries, selectedDate) {
-        val dateStr = selectedDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        entries.filter { it.createdAt.startsWith(dateStr) }
+    val selectedDayEntries = remember(entriesByDate, selectedDate) {
+        entriesByDate[selectedDate.format(DateTimeFormatter.ISO_LOCAL_DATE)] ?: emptyList()
     }
 
     val entryDates = remember(entries) {
@@ -149,24 +153,17 @@ fun CalendarInsightsScreen(
             .background(colors.bg)
     ) {
         TroveTopBar(
-            title = "Insights",
-            onMenuClick = onMenuClick,
-            onToggleTheme = {
-                scope.launch {
-                    val nextTheme = if (colors.isDark) "light" else "dark"
-                    preferencesRepository.setThemeMode(nextTheme)
-                }
-            }
+            title = "Insights"
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 18.dp, vertical = 6.dp),
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                horizontal = 18.dp, vertical = 6.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-
+            item {
             // ==========================================
             // 1. INTERACTIVE MOOD GRAPH & WAVEFORM CARD
             // ==========================================
@@ -189,13 +186,11 @@ fun CalendarInsightsScreen(
                         Column {
                             Text(
                                 text = "Mood Trend",
-                                fontFamily = LoraFontFamily,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.textPrimary
+                                style = TroveTitle.copy(color = colors.textPrimary)
                             )
                             Text(
                                 text = "$startDateStr – $endDateStr",
+                                fontFamily = SansFontFamily,
                                 fontSize = 11.sp,
                                 color = colors.textSecondary
                             )
@@ -305,15 +300,13 @@ fun CalendarInsightsScreen(
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "No Mood Data in Last $selectedTimeframeDays Days",
-                                fontFamily = LoraFontFamily,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.textPrimary
+                                text = "No check-ins yet",
+                                style = TroveTitle.copy(color = colors.textPrimary),
+                                textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Start adding moods to get your emotional horizon and trend wave.",
+                                text = "Tap a mood on Home and your trend will grow from here.",
                                 fontSize = 12.sp,
                                 color = colors.textTertiary,
                                 textAlign = TextAlign.Center,
@@ -345,7 +338,7 @@ fun CalendarInsightsScreen(
 
                             // Graph Canvas with Spline Curve + Gradient Fill
                             val sageColor = colors.sage
-                            val peachColor = colors.peach
+                            val coralColor = colors.coral
                             val gridLineColor = colors.border.copy(alpha = 0.45f)
                             val numPoints = timelineData.size
 
@@ -380,7 +373,7 @@ fun CalendarInsightsScreen(
                                 if (averageMoodLevel != null) {
                                     val avgY = height - ((averageMoodLevel - 1) / 4f) * height
                                     drawLine(
-                                        color = peachColor.copy(alpha = 0.7f),
+                                        color = coralColor.copy(alpha = 0.7f),
                                         start = Offset(0f, avgY),
                                         end = Offset(width, avgY),
                                         strokeWidth = 2f,
@@ -451,7 +444,7 @@ fun CalendarInsightsScreen(
 
                                         if (hasRecordedMood || isHighlighted) {
                                             drawCircle(
-                                                color = if (isHighlighted) sageColor else peachColor,
+                                                color = if (isHighlighted) sageColor else coralColor,
                                                 radius = if (isHighlighted) 7f else 5f,
                                                 center = point
                                             )
@@ -494,6 +487,10 @@ fun CalendarInsightsScreen(
                     }
                 }
             }
+            }
+
+            item {
+                SectionHeader("Your month")
 
             // ==========================================
             // 2. MOOD SPECTRUM & DISTRIBUTION BAR
@@ -510,10 +507,7 @@ fun CalendarInsightsScreen(
                 ) {
                     Text(
                         text = "Mood Spectrum",
-                        fontFamily = LoraFontFamily,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.textPrimary
+                        style = TroveTitle.copy(color = colors.textPrimary)
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -527,11 +521,11 @@ fun CalendarInsightsScreen(
                                 .clip(RoundedCornerShape(8.dp))
                         ) {
                             val moodColors = mapOf(
-                                MoodType.GREAT to Color(0xFF6B7E66),
-                                MoodType.GOOD to Color(0xFF8FA388),
-                                MoodType.OKAY to Color(0xFFD4A373),
-                                MoodType.LOW to Color(0xFFB8A9C9),
-                                MoodType.STRUGGLING to Color(0xFF9E8A78)
+                                MoodType.GREAT to MoodGreatColor,
+                                MoodType.GOOD to MoodGoodColor,
+                                MoodType.OKAY to MoodOkayColor,
+                                MoodType.LOW to MoodLowColor,
+                                MoodType.STRUGGLING to MoodStrugglingColor
                             )
 
                             MoodType.entries.forEach { mood ->
@@ -604,6 +598,10 @@ fun CalendarInsightsScreen(
                     }
                 }
             }
+            }
+
+            item {
+                SectionHeader("History")
 
             // ==========================================
             // 3. CALENDAR MONTH GRID CARD
@@ -641,10 +639,7 @@ fun CalendarInsightsScreen(
 
                         Text(
                             text = DateFormatter.formatMonthYear(currentYearMonth.atDay(1)),
-                            fontFamily = LoraFontFamily,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.textPrimary
+                            style = TroveTitle.copy(color = colors.textPrimary)
                         )
 
                         Box(
@@ -704,16 +699,16 @@ fun CalendarInsightsScreen(
                                     val isSelected = date == selectedDate
                                     val dayMood = moodRepository.getMoodForDate(date)
                                     val dateStr = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
-                                    val dateEntries = entries.filter { it.createdAt.startsWith(dateStr) }
+                                    val dateEntries = entriesByDate[dateStr] ?: emptyList()
                                     val hasEntry = dateEntries.isNotEmpty()
                                     val entryMood = dateEntries.firstNotNullOfOrNull { MoodType.fromKey(it.mood) } ?: dayMood
 
                                     val moodThemeColor = when (entryMood) {
-                                        MoodType.GREAT -> Color(0xFF6B7E66)
-                                        MoodType.GOOD -> Color(0xFF8FA388)
-                                        MoodType.OKAY -> Color(0xFFD4A373)
-                                        MoodType.LOW -> Color(0xFFB8A9C9)
-                                        MoodType.STRUGGLING -> Color(0xFFC47C62)
+                                        MoodType.GREAT -> MoodGreatColor
+                                        MoodType.GOOD -> MoodGoodColor
+                                        MoodType.OKAY -> MoodOkayColor
+                                        MoodType.LOW -> MoodLowColor
+                                        MoodType.STRUGGLING -> MoodStrugglingColor
                                         null -> colors.sage
                                     }
 
@@ -749,7 +744,7 @@ fun CalendarInsightsScreen(
                                                 fontWeight = if (isSelected || hasEntry) FontWeight.Bold else FontWeight.Medium,
                                                 color = when {
                                                     isSelected -> Color.White
-                                                    hasEntry -> if (colors.isDark) Color.White else Color(0xFF2C2523)
+                                                    hasEntry -> colors.textPrimary
                                                     else -> colors.textSecondary
                                                 }
                                             )
@@ -771,6 +766,10 @@ fun CalendarInsightsScreen(
                     }
                 }
             }
+            }
+
+            item {
+                SectionHeader("Streaks")
 
             // ==========================================
             // 4. STREAKS 2x2 GRID
@@ -786,26 +785,23 @@ fun CalendarInsightsScreen(
                     backgroundColor = colors.surfaceCard
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(text = "Current Streak", fontSize = 11.sp, color = colors.textTertiary)
+                        Text(text = "Current Streak", fontSize = 12.sp, color = colors.textTertiary)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "${streakStats.currentStreak} days",
-                            fontFamily = LoraFontFamily,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.textPrimary
+                            style = TroveHeadline.copy(fontSize = 22.sp, color = colors.textPrimary)
                         )
                         Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = when {
-                                streakStats.currentStreak == 0 -> "Log a mood or memory"
-                                streakStats.currentStreak == 1 -> "Active today 🌿"
-                                else -> "Going strong 🔥"
-                            },
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (streakStats.currentStreak > 0) colors.sage else colors.textTertiary
-                        )
+                            Text(
+                                text = when {
+                                    streakStats.currentStreak == 0 -> "Write or check in today"
+                                    streakStats.currentStreak == 1 -> "Started today"
+                                    else -> "Keep going"
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (streakStats.currentStreak > 0) colors.sage else colors.textTertiary
+                            )
                     }
                 }
 
@@ -816,49 +812,53 @@ fun CalendarInsightsScreen(
                     backgroundColor = colors.surfaceCard
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(text = "Longest Streak", fontSize = 11.sp, color = colors.textTertiary)
+                        Text(text = "Longest Streak", fontSize = 12.sp, color = colors.textTertiary)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "${streakStats.longestStreak} days",
-                            fontFamily = LoraFontFamily,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.textPrimary
+                            style = TroveHeadline.copy(fontSize = 22.sp, color = colors.textPrimary)
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            text = if (streakStats.longestStreak > 0) "Personal best 🏆" else "Build your habit",
-                            fontSize = 10.sp,
+                            text = if (streakStats.longestStreak > 0) "Your best" else "Not yet",
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (streakStats.longestStreak > 0) colors.peach else colors.textTertiary
+                            color = if (streakStats.longestStreak > 0) colors.sage else colors.textTertiary
                         )
                     }
                 }
+            }
             }
 
             // ==========================================
             // 5. SELECTED DATE ENTRIES
             // ==========================================
+            item {
             if (selectedDayEntries.isNotEmpty()) {
                 Text(
                     text = "Entries for ${DateFormatter.formatEntryDate(selectedDate.format(DateTimeFormatter.ISO_LOCAL_DATE))}",
-                    fontFamily = LoraFontFamily,
-                    fontSize = 16.sp,
-                    color = colors.textPrimary
+                    style = TroveTitle.copy(color = colors.textPrimary)
                 )
                 selectedDayEntries.forEach { entry ->
                     JournalEntryCard(
                         entry = entry,
                         onClick = { onNavigateToDetail(entry.id) },
-                        onToggleFavorite = {},
-                        onDelete = {}
+                        onToggleFavorite = {
+                            scope.launch { journalRepository.toggleFavorite(entry.id) }
+                        },
+                        onDelete = {
+                            scope.launch { journalRepository.deleteEntry(entry.id) }
+                        }
                     )
                 }
+            }
             }
 
             // ==========================================
             // 6. REFLECTIVE PROMPT
             // ==========================================
+            item {
+                SectionHeader("Reflection")
             TroveCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 20.dp,
@@ -868,21 +868,33 @@ fun CalendarInsightsScreen(
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
                         text = "Reflective Prompt",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.sage
+                        style = TroveOverline.copy(color = colors.sage)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = dailyPrompt.title,
-                        fontFamily = LoraFontFamily,
-                        fontSize = 16.sp,
-                        color = colors.textPrimary
+                        style = TroveTitle.copy(fontSize = 16.sp, color = colors.textPrimary)
                     )
                 }
             }
+            }
 
-            Spacer(modifier = Modifier.height(100.dp))
+            item {
+                Spacer(modifier = Modifier.height(90.dp))
+            }
         }
     }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    val colors = LocalTroveColors.current
+    Text(
+        text = title,
+        fontFamily = LoraFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 20.sp,
+        color = colors.textPrimary,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+    )
 }

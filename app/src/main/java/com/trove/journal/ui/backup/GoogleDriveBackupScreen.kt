@@ -103,11 +103,11 @@ fun GoogleDriveBackupScreen(
             try {
                 val account = task.result
                 scope.launch {
-                    preferencesRepository.setGoogleAccount(account?.email ?: "connected@gmail.com")
+                    preferencesRepository.setGoogleAccount(account?.email ?: "Connected")
                 }
             } catch (e: Exception) {
                 scope.launch {
-                    preferencesRepository.setGoogleAccount("user@gmail.com")
+                    preferencesRepository.setGoogleAccount("Connected")
                 }
             }
         }

@@ -27,10 +27,13 @@ data class ExtendedTroveColors(
     val textTertiary: Color,
     val sage: Color,
     val sageContainer: Color,
-    val peach: Color,
-    val peachContainer: Color,
-    val lavender: Color,
-    val lavenderContainer: Color,
+    val coral: Color,
+    val coralContainer: Color,
+    val indigo: Color,
+    val indigoContainer: Color,
+    val amber: Color,
+    val amberContainer: Color,
+    val danger: Color,
     val isDark: Boolean
 )
 
@@ -46,10 +49,13 @@ val LocalTroveColors = staticCompositionLocalOf {
         textTertiary = LightTextTertiary,
         sage = TroveSageLight,
         sageContainer = TroveSageContainerLight,
-        peach = TrovePeach,
-        peachContainer = TrovePeachLight,
-        lavender = TroveLavender,
-        lavenderContainer = TroveLavenderLight,
+        coral = TroveCoral,
+        coralContainer = TroveCoralLight,
+        indigo = TroveIndigo,
+        indigoContainer = TroveIndigoLight,
+        amber = TroveAmber,
+        amberContainer = TroveAmberLight,
+        danger = TroveDangerLight,
         isDark = false
     )
 }
@@ -65,10 +71,13 @@ private val LightExtended = ExtendedTroveColors(
     textTertiary = LightTextTertiary,
     sage = TroveSageLight,
     sageContainer = TroveSageContainerLight,
-    peach = TrovePeach,
-    peachContainer = TrovePeachLight,
-    lavender = TroveLavender,
-    lavenderContainer = TroveLavenderLight,
+    coral = TroveCoral,
+    coralContainer = TroveCoralLight,
+    indigo = TroveIndigo,
+    indigoContainer = TroveIndigoLight,
+    amber = TroveAmber,
+    amberContainer = TroveAmberLight,
+    danger = TroveDangerLight,
     isDark = false
 )
 
@@ -83,10 +92,13 @@ private val DarkExtended = ExtendedTroveColors(
     textTertiary = DarkTextTertiary,
     sage = TroveSageDark,
     sageContainer = TroveSageContainerDark,
-    peach = TrovePeach,
-    peachContainer = TrovePeachDark,
-    lavender = TroveLavender,
-    lavenderContainer = TroveLavenderDark,
+    coral = TroveCoral,
+    coralContainer = TroveCoralDark,
+    indigo = TroveIndigo,
+    indigoContainer = TroveIndigoDark,
+    amber = TroveAmber,
+    amberContainer = TroveAmberDark,
+    danger = TroveDangerDark,
     isDark = true
 )
 
@@ -95,7 +107,7 @@ private val LightMaterialColorScheme = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = TroveSageContainerLight,
     onPrimaryContainer = LightTextPrimary,
-    secondary = TrovePeach,
+    secondary = TroveCoral,
     onSecondary = Color.White,
     background = LightBackground,
     onBackground = LightTextPrimary,
@@ -103,7 +115,8 @@ private val LightMaterialColorScheme = lightColorScheme(
     onSurface = LightTextPrimary,
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightTextSecondary,
-    outline = LightBorder
+    outline = LightBorder,
+    error = TroveDangerLight
 )
 
 private val DarkMaterialColorScheme = darkColorScheme(
@@ -111,7 +124,7 @@ private val DarkMaterialColorScheme = darkColorScheme(
     onPrimary = DarkBackground,
     primaryContainer = TroveSageContainerDark,
     onPrimaryContainer = DarkTextPrimary,
-    secondary = TrovePeach,
+    secondary = TroveCoral,
     onSecondary = DarkBackground,
     background = DarkBackground,
     onBackground = DarkTextPrimary,
@@ -119,7 +132,8 @@ private val DarkMaterialColorScheme = darkColorScheme(
     onSurface = DarkTextPrimary,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkTextSecondary,
-    outline = DarkBorder
+    outline = DarkBorder,
+    error = TroveDangerDark
 )
 
 @Composable
@@ -142,7 +156,9 @@ fun TroveTheme(
         }
     }
 
-    CompositionLocalProvider(LocalTroveColors provides extendedColors) {
+    CompositionLocalProvider(
+        LocalTroveColors provides extendedColors
+    ) {
         MaterialTheme(
             colorScheme = materialScheme,
             typography = TroveTypography,

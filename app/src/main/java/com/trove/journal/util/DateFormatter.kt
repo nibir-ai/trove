@@ -43,6 +43,10 @@ object DateFormatter {
         return date.format(monthYearFormatter)
     }
 
+    fun formatLongDate(date: LocalDate): String {
+        return date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault()))
+    }
+
     fun nowIsoString(): String {
         return ZonedDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
     }

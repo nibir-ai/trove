@@ -45,10 +45,12 @@ enum class RichFormatType {
 
 object RichTextHelper {
 
+    data class CheckboxLine(val checked: Boolean, val content: String)
+
     val BOLD_STYLE = SpanStyle(fontWeight = FontWeight.Bold)
     val ITALIC_STYLE = SpanStyle(fontStyle = FontStyle.Italic)
     val UNDERLINE_STYLE = SpanStyle(textDecoration = TextDecoration.Underline)
-    val QUOTE_STYLE = SpanStyle(fontStyle = FontStyle.Italic, color = Color(0xFF6B7E66))
+    val QUOTE_STYLE = SpanStyle(fontStyle = FontStyle.Italic)
 
     const val CHECKBOX_UNCHECKED = "☐   "
     const val CHECKBOX_CHECKED = "☑   "
@@ -77,17 +79,32 @@ object RichTextHelper {
                         append(CHECKBOX_UNCHECKED)
                         parseInlineMarkdown(trimmed.removePrefix("- [ ] "), this)
                     }
+                    trimmed.startsWith("☐   ") || trimmed.startsWith("☐ ") -> {
+                        append(CHECKBOX_UNCHECKED)
+                        val content = if (trimmed.startsWith("☐   ")) trimmed.removePrefix("☐   ") else trimmed.removePrefix("☐ ")
+                        parseInlineMarkdown(content, this)
+                    }
                     trimmed.startsWith("- [x] ") || trimmed.startsWith("- [X] ") -> {
                         append(CHECKBOX_CHECKED)
                         val content = trimmed.removePrefix("- [x] ").removePrefix("- [X] ")
-                        val start = length
                         parseInlineMarkdown(content, this)
-                        // Add subtle strike-through style to completed tasks
-                        addStyle(SpanStyle(color = Color(0xFF8C857B)), start, length)
                     }
-                    trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
+                    trimmed.startsWith("☑   ") || trimmed.startsWith("☑ ") -> {
+                        append(CHECKBOX_CHECKED)
+                        val content = if (trimmed.startsWith("☑   ")) trimmed.removePrefix("☑   ") else trimmed.removePrefix("☑ ")
+                        parseInlineMarkdown(content, this)
+                    }
+                    trimmed.startsWith("- ") || trimmed.startsWith("* ") || trimmed.startsWith("+ ") -> {
                         append(BULLET_PREFIX)
                         parseInlineMarkdown(trimmed.substring(2), this)
+                    }
+                    trimmed.startsWith(BULLET_PREFIX) -> {
+                        append(BULLET_PREFIX)
+                        parseInlineMarkdown(trimmed.removePrefix(BULLET_PREFIX), this)
+                    }
+                    trimmed.startsWith("• ") -> {
+                        append(BULLET_PREFIX)
+                        parseInlineMarkdown(trimmed.removePrefix("• "), this)
                     }
                     else -> {
                         parseInlineMarkdown(line, this)
@@ -100,10 +117,40 @@ object RichTextHelper {
         }
     }
 
-    private fun parseInlineMarkdown(text: String, builder: AnnotatedString.Builder) {
+    fun parseInlineMarkdown(text: String, builder: AnnotatedString.Builder) {
         var cursor = 0
         while (cursor < text.length) {
             when {
+                // Bold + Italic: ***text***
+                text.startsWith("***", cursor) -> {
+                    val end = text.indexOf("***", cursor + 3)
+                    if (end != -1) {
+                        val start = builder.length
+                        val inner = text.substring(cursor + 3, end)
+                        parseInlineMarkdown(inner, builder)
+                        builder.addStyle(BOLD_STYLE, start, builder.length)
+                        builder.addStyle(ITALIC_STYLE, start, builder.length)
+                        cursor = end + 3
+                    } else {
+                        builder.append(text[cursor])
+                        cursor++
+                    }
+                }
+                // Bold + Italic: ___text___
+                text.startsWith("___", cursor) -> {
+                    val end = text.indexOf("___", cursor + 3)
+                    if (end != -1) {
+                        val start = builder.length
+                        val inner = text.substring(cursor + 3, end)
+                        parseInlineMarkdown(inner, builder)
+                        builder.addStyle(BOLD_STYLE, start, builder.length)
+                        builder.addStyle(ITALIC_STYLE, start, builder.length)
+                        cursor = end + 3
+                    } else {
+                        builder.append(text[cursor])
+                        cursor++
+                    }
+                }
                 // Bold: **text**
                 text.startsWith("**", cursor) -> {
                     val end = text.indexOf("**", cursor + 2)
@@ -118,9 +165,23 @@ object RichTextHelper {
                         cursor++
                     }
                 }
+                // Bold: __text__
+                text.startsWith("__", cursor) -> {
+                    val end = text.indexOf("__", cursor + 2)
+                    if (end != -1) {
+                        val start = builder.length
+                        val inner = text.substring(cursor + 2, end)
+                        parseInlineMarkdown(inner, builder)
+                        builder.addStyle(BOLD_STYLE, start, builder.length)
+                        cursor = end + 2
+                    } else {
+                        builder.append(text[cursor])
+                        cursor++
+                    }
+                }
                 // Underline: <u>text</u>
-                text.startsWith("<u>", cursor) -> {
-                    val end = text.indexOf("</u>", cursor + 3)
+                text.startsWith("<u>", cursor, ignoreCase = true) -> {
+                    val end = text.indexOf("</u>", cursor + 3, ignoreCase = true)
                     if (end != -1) {
                         val start = builder.length
                         val inner = text.substring(cursor + 3, end)
@@ -132,10 +193,24 @@ object RichTextHelper {
                         cursor++
                     }
                 }
-                // Italic: *text*
+                // Italic: *text* (single asterisk, not followed by *)
                 text.startsWith("*", cursor) && (cursor + 1 < text.length && text[cursor + 1] != '*') -> {
                     val end = text.indexOf("*", cursor + 1)
-                    if (end != -1) {
+                    if (end != -1 && (end + 1 >= text.length || text[end + 1] != '*')) {
+                        val start = builder.length
+                        val inner = text.substring(cursor + 1, end)
+                        parseInlineMarkdown(inner, builder)
+                        builder.addStyle(ITALIC_STYLE, start, builder.length)
+                        cursor = end + 1
+                    } else {
+                        builder.append(text[cursor])
+                        cursor++
+                    }
+                }
+                // Italic: _text_ (single underscore, not followed by _)
+                text.startsWith("_", cursor) && (cursor + 1 < text.length && text[cursor + 1] != '_') -> {
+                    val end = text.indexOf("_", cursor + 1)
+                    if (end != -1 && (end + 1 >= text.length || text[end + 1] != '_')) {
                         val start = builder.length
                         val inner = text.substring(cursor + 1, end)
                         parseInlineMarkdown(inner, builder)
@@ -168,39 +243,47 @@ object RichTextHelper {
         for (line in lines) {
             var processedLine = line
             var prefix = ""
+            var prefixOffsetInLine = 0
 
             when {
                 processedLine.startsWith(CHECKBOX_UNCHECKED) -> {
                     prefix = "- [ ] "
+                    prefixOffsetInLine = CHECKBOX_UNCHECKED.length
                     processedLine = processedLine.removePrefix(CHECKBOX_UNCHECKED)
                 }
                 processedLine.startsWith("☐ ") -> {
                     prefix = "- [ ] "
+                    prefixOffsetInLine = "☐ ".length
                     processedLine = processedLine.removePrefix("☐ ")
                 }
                 processedLine.startsWith(CHECKBOX_CHECKED) -> {
                     prefix = "- [x] "
+                    prefixOffsetInLine = CHECKBOX_CHECKED.length
                     processedLine = processedLine.removePrefix(CHECKBOX_CHECKED)
                 }
                 processedLine.startsWith("☑ ") -> {
                     prefix = "- [x] "
+                    prefixOffsetInLine = "☑ ".length
                     processedLine = processedLine.removePrefix("☑ ")
                 }
                 processedLine.startsWith(BULLET_PREFIX) -> {
                     prefix = "- "
+                    prefixOffsetInLine = BULLET_PREFIX.length
                     processedLine = processedLine.removePrefix(BULLET_PREFIX)
                 }
                 processedLine.startsWith("• ") -> {
                     prefix = "- "
+                    prefixOffsetInLine = "• ".length
                     processedLine = processedLine.removePrefix("• ")
                 }
                 processedLine.startsWith("“") && processedLine.endsWith("”") && processedLine.length >= 2 -> {
                     prefix = "> "
+                    prefixOffsetInLine = 1
                     processedLine = processedLine.substring(1, processedLine.length - 1)
                 }
             }
 
-            val formattedLine = buildInlineMarkdown(processedLine, lineStartOffset, annotated.spanStyles)
+            val formattedLine = buildInlineMarkdown(processedLine, lineStartOffset + prefixOffsetInLine, annotated.spanStyles)
             resultLines.add(prefix + formattedLine)
 
             lineStartOffset += line.length + 1
@@ -226,7 +309,10 @@ object RichTextHelper {
             val e = minOf(lineLen, span.end - lineStartOffset)
             if (s < e) {
                 for (i in s until e) {
-                    if (span.item.fontWeight == FontWeight.Bold) isBold[i] = true
+                    val weight = span.item.fontWeight
+                    if (weight == FontWeight.Bold || weight == FontWeight.W700 || weight == FontWeight.SemiBold || (weight != null && weight.weight >= FontWeight.SemiBold.weight)) {
+                        isBold[i] = true
+                    }
                     if (span.item.fontStyle == FontStyle.Italic) isItalic[i] = true
                     if (span.item.textDecoration == TextDecoration.Underline) isUnderline[i] = true
                 }
@@ -248,9 +334,17 @@ object RichTextHelper {
             val segment = line.substring(i, j)
             var formatted = segment
 
-            if (u && formatted.isNotBlank()) formatted = "<u>$formatted</u>"
-            if (it && formatted.isNotBlank()) formatted = "*$formatted*"
-            if (b && formatted.isNotBlank()) formatted = "**$formatted**"
+            if (segment.isNotBlank() && (b || it || u)) {
+                val leadingSpaces = segment.takeWhile { it.isWhitespace() }
+                val trailingSpaces = segment.takeLastWhile { it.isWhitespace() }
+                var core = segment.substring(leadingSpaces.length, segment.length - trailingSpaces.length)
+
+                if (u && core.isNotEmpty()) core = "<u>$core</u>"
+                if (it && core.isNotEmpty()) core = "*$core*"
+                if (b && core.isNotEmpty()) core = "**$core**"
+
+                formatted = "$leadingSpaces$core$trailingSpaces"
+            }
 
             sb.append(formatted)
             i = j
@@ -453,6 +547,23 @@ object RichTextHelper {
                 }
                 return current.copy(annotatedString = AnnotatedString(text, existingSpans))
             }
+        }
+    }
+
+    /**
+     * Detects a checkbox line and returns its checked state and content, or null if the line is not a checkbox.
+     */
+    fun parseCheckboxLine(line: String): CheckboxLine? {
+        val trimmed = line.trimStart()
+        return when {
+            trimmed.startsWith("- [ ] ") -> CheckboxLine(false, trimmed.removePrefix("- [ ] "))
+            trimmed.startsWith("☐   ") -> CheckboxLine(false, trimmed.removePrefix("☐   "))
+            trimmed.startsWith("☐ ") -> CheckboxLine(false, trimmed.removePrefix("☐ "))
+            trimmed.startsWith("- [x] ") || trimmed.startsWith("- [X] ") ->
+                CheckboxLine(true, trimmed.removePrefix("- [x] ").removePrefix("- [X] "))
+            trimmed.startsWith("☑   ") -> CheckboxLine(true, trimmed.removePrefix("☑   "))
+            trimmed.startsWith("☑ ") -> CheckboxLine(true, trimmed.removePrefix("☑ "))
+            else -> null
         }
     }
 

@@ -1,20 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand & Accent -->
-    <color name="trove_sage">#5C6B57</color>
+    <color name="trove_sage">#6B7E66</color>
     <color name="trove_sage_dark">#8FA388</color>
-    <color name="trove_peach">#D4A373</color>
-    <color name="trove_lavender">#B8A9C9</color>
+    <color name="trove_peach">#C4785A</color>
+    <color name="trove_lavender">#7A7390</color>
 
-    <!-- Light Theme Base -->
     <color name="trove_bg_light">#FDFBF7</color>
-    <color name="trove_surface_light">#F4F0E8</color>
+    <color name="trove_surface_light">#F6F3EC</color>
+    <color name="trove_surface_card_light">#FFFFFF</color>
+    <color name="trove_surface_variant_light">#ECE7DE</color>
+    <color name="trove_border_light">#E5E0D5</color>
     <color name="trove_text_primary_light">#2B2625</color>
-    <color name="trove_text_secondary_light">#6E675F</color>
+    <color name="trove_text_secondary_light">#756E66</color>
+    <color name="trove_danger_light">#B8423A</color>
 
-    <!-- Dark Theme Base -->
     <color name="trove_bg_dark">#141A1E</color>
-    <color name="trove_surface_dark">#1D242B</color>
+    <color name="trove_surface_dark">#1B2228</color>
+    <color name="trove_surface_card_dark">#212B32</color>
+    <color name="trove_surface_variant_dark">#28343D</color>
+    <color name="trove_border_dark">#2D3944</color>
     <color name="trove_text_primary_dark">#EDE8E2</color>
-    <color name="trove_text_secondary_dark">#9EA8B0</color>
+    <color name="trove_text_secondary_dark">#A2ABB2</color>
+    <color name="trove_danger_dark">#FF8A80</color>
 </resources>

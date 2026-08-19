@@ -1,7 +1,7 @@
 package com.trove.journal.ui.settings
 
-import android.app.TimePickerDialog
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,13 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -43,20 +45,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.trove.journal.BuildConfig
 import com.trove.journal.backup.ExportFormat
 import com.trove.journal.backup.ExportService
 import com.trove.journal.data.local.PreferencesRepository
 import com.trove.journal.ui.components.TroveCard
 import com.trove.journal.ui.components.TroveTopBar
-import com.trove.journal.ui.theme.LoraFontFamily
-import com.trove.journal.ui.theme.SansFontFamily
 import com.trove.journal.ui.theme.LocalTroveColors
+import com.trove.journal.ui.theme.SansFontFamily
+import com.trove.journal.ui.theme.TroveSubhead
+import com.trove.journal.ui.theme.TroveTitle
 import kotlinx.coroutines.launch
-import java.util.Calendar
 
 @Composable
 fun SettingsScreen(
@@ -66,13 +68,10 @@ fun SettingsScreen(
     onNavigateToBackup: () -> Unit
 ) {
     val colors = LocalTroveColors.current
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
 
     val themeMode by preferencesRepository.themeMode.collectAsState(initial = "system")
-    val reminderEnabled by preferencesRepository.reminderEnabled.collectAsState(initial = false)
-    val reminderTime by preferencesRepository.reminderTime.collectAsState(initial = "Daily at 8:00 AM")
     val biometricLock by preferencesRepository.biometricLockEnabled.collectAsState(initial = false)
     val lastBackupInfo by preferencesRepository.lastBackupInfo.collectAsState(initial = "Never")
 
@@ -87,20 +86,14 @@ fun SettingsScreen(
     ) {
         TroveTopBar(
             title = "Settings",
-            onBackClick = onNavigateBack,
-            onToggleTheme = {
-                scope.launch {
-                    val nextTheme = if (colors.isDark) "light" else "dark"
-                    preferencesRepository.setThemeMode(nextTheme)
-                }
-            }
+            onBackClick = onNavigateBack
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 18.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Preferences Group Card
@@ -115,45 +108,15 @@ fun SettingsScreen(
                         icon = Icons.Outlined.Palette,
                         title = "Appearance",
                         subtitle = when (themeMode) {
-                            "light" -> "Light mode (Warm paper)"
-                            "dark" -> "Dark mode (Midnight)"
-                            else -> "System default"
+                            "light" -> "Light"
+                            "dark" -> "Dark"
+                            else -> "System"
                         },
                         onClick = { showThemeDialog = true }
                     )
 
                     SettingDivider()
 
-                    // Reminders Row
-                    SettingRow(
-                        icon = Icons.Outlined.Notifications,
-                        title = "Daily Reminders",
-                        subtitle = if (reminderEnabled) reminderTime else "Off",
-                        onClick = {
-                            val cal = Calendar.getInstance()
-                            TimePickerDialog(
-                                context,
-                                { _, hour, minute ->
-                                    val formattedTime = String.format(
-                                        "Daily at %d:%02d %s",
-                                        if (hour % 12 == 0) 12 else hour % 12,
-                                        minute,
-                                        if (hour >= 12) "PM" else "AM"
-                                    )
-                                    scope.launch {
-                                        preferencesRepository.setReminder(true, formattedTime)
-                                    }
-                                },
-                                cal.get(Calendar.HOUR_OF_DAY),
-                                cal.get(Calendar.MINUTE),
-                                false
-                            ).show()
-                        }
-                    )
-
-                    SettingDivider()
-
-                    // Google Drive Backup Row
                     SettingRow(
                         icon = Icons.Outlined.CloudUpload,
                         title = "Google Drive Backup",
@@ -163,11 +126,10 @@ fun SettingsScreen(
 
                     SettingDivider()
 
-                    // Privacy & App Lock Row
                     SettingRow(
                         icon = Icons.Outlined.Lock,
                         title = "Biometric Lock",
-                        subtitle = if (biometricLock) "Lock enabled" else "Fingerprint or PIN protection",
+                        subtitle = if (biometricLock) "On" else "Off",
                         trailingContent = {
                             Switch(
                                 checked = biometricLock,
@@ -176,7 +138,8 @@ fun SettingsScreen(
                                 },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
-                                    checkedTrackColor = colors.sage
+                                    checkedTrackColor = colors.sage,
+                                    uncheckedTrackColor = colors.surfaceVariant
                                 )
                             )
                         }
@@ -184,11 +147,10 @@ fun SettingsScreen(
 
                     SettingDivider()
 
-                    // Export Journal Row
                     SettingRow(
                         icon = Icons.Outlined.FileDownload,
-                        title = "Export Journal",
-                        subtitle = "Download ZIP, Markdown, or JSON archive",
+                        title = "Export journal",
+                        subtitle = "ZIP, Markdown, or JSON",
                         onClick = { showExportDialog = true }
                     )
                 }
@@ -208,27 +170,43 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "About Trove",
-                            fontFamily = LoraFontFamily,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.textPrimary
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Version 1.0.0 • Local-First",
-                            fontSize = 11.sp,
-                            color = colors.textTertiary
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(colors.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = null,
+                                tint = colors.textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        Column {
+                            Text(
+                                text = "About Trove",
+                                style = TroveTitle.copy(fontSize = 15.sp, color = colors.textPrimary)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Version ${BuildConfig.VERSION_NAME} · Local-first",
+                                style = TroveSubhead.copy(fontSize = 12.sp, color = colors.textTertiary)
+                            )
+                        }
                     }
 
-                    Text(
-                        text = "›",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textTertiary
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = colors.textTertiary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -241,31 +219,38 @@ fun SettingsScreen(
     if (showThemeDialog) {
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
-            title = { Text("Appearance", fontFamily = LoraFontFamily) },
+            containerColor = colors.surfaceCard,
+            title = { Text("Appearance", style = TroveTitle.copy(color = colors.textPrimary)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
-                        "system" to "System default",
-                        "light" to "Light mode (Warm paper)",
-                        "dark" to "Dark mode (Midnight)"
+                        "system" to "System",
+                        "light" to "Light",
+                        "dark" to "Dark"
                     ).forEach { (mode, label) ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(14.dp))
                                 .background(if (themeMode == mode) colors.surfaceVariant else Color.Transparent)
+                                .border(
+                                    width = if (themeMode == mode) 1.dp else 0.dp,
+                                    color = if (themeMode == mode) colors.border else Color.Transparent,
+                                    shape = RoundedCornerShape(14.dp)
+                                )
                                 .clickable {
                                     scope.launch { preferencesRepository.setThemeMode(mode) }
                                     showThemeDialog = false
                                 }
-                                .padding(12.dp),
+                                .padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = label,
+                                fontFamily = SansFontFamily,
                                 fontSize = 13.sp,
                                 color = colors.textPrimary,
-                                fontWeight = if (themeMode == mode) FontWeight.Bold else FontWeight.Normal
+                                fontWeight = if (themeMode == mode) FontWeight.SemiBold else FontWeight.Normal
                             )
                         }
                     }
@@ -273,7 +258,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) {
-                    Text("Close", color = colors.sage)
+                    Text("Close", color = colors.sage, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -282,11 +267,13 @@ fun SettingsScreen(
     if (showExportDialog) {
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
-            title = { Text("Export Journal", fontFamily = LoraFontFamily) },
+            containerColor = colors.surfaceCard,
+            title = { Text("Export journal", style = TroveTitle.copy(color = colors.textPrimary)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Choose export format:",
+                        text = "Choose a format",
+                        fontFamily = SansFontFamily,
                         fontSize = 12.sp,
                         color = colors.textSecondary
                     )
@@ -305,7 +292,7 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Complete Trove Archive (.zip)")
+                        Text("Full archive (.zip)", fontFamily = SansFontFamily)
                     }
 
                     Button(
@@ -322,7 +309,7 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Markdown Document (.md)", color = colors.textPrimary)
+                        Text("Markdown (.md)", fontFamily = SansFontFamily, color = colors.textPrimary)
                     }
 
                     Button(
@@ -339,7 +326,7 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("JSON Data File (.json)", color = colors.textPrimary)
+                        Text("JSON (.json)", fontFamily = SansFontFamily, color = colors.textPrimary)
                     }
                 }
             },
@@ -354,17 +341,27 @@ fun SettingsScreen(
     if (showAboutDialog) {
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
-            title = { Text("Trove", fontFamily = LoraFontFamily) },
+            containerColor = colors.surfaceCard,
+            title = { Text("Trove", style = TroveTitle.copy(color = colors.textPrimary)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Everything necessary. Nothing distracting.",
-                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                        color = colors.sage
+                        text = "A private journal. Your words stay on this device.",
+                        fontFamily = SansFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.textPrimary,
+                        lineHeight = 20.sp
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Trove is an intentionally simple, private, local-first journaling application. No database, no telemetry, no tracking.",
+                        text = "Version ${BuildConfig.VERSION_NAME}",
+                        fontFamily = SansFontFamily,
+                        fontSize = 12.sp,
+                        color = colors.textTertiary
+                    )
+                    Text(
+                        text = "Local-first Markdown. No accounts required. No tracking.",
+                        fontFamily = SansFontFamily,
                         fontSize = 12.sp,
                         color = colors.textSecondary,
                         lineHeight = 18.sp
@@ -373,7 +370,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showAboutDialog = false }) {
-                    Text("OK", color = colors.sage)
+                    Text("OK", color = colors.sage, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -417,16 +414,12 @@ fun SettingRow(
             Column {
                 Text(
                     text = title,
-                    fontFamily = SansFontFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.textPrimary
+                    style = TroveTitle.copy(fontSize = 14.sp, color = colors.textPrimary)
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    fontSize = 11.sp,
-                    color = colors.textSecondary
+                    style = TroveSubhead.copy(fontSize = 12.sp, color = colors.textSecondary)
                 )
             }
         }

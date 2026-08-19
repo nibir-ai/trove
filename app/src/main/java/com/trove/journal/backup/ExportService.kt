@@ -45,21 +45,7 @@ class ExportService(
                 ExportFormat.MARKDOWN_BUNDLE -> {
                     val entries = journalRepository.entries.value
                     val file = File(exportDir, "trove-journal-$dateStr.md")
-                    val mdBuilder = StringBuilder()
-                    mdBuilder.append("# Trove Journal Export\n\n")
-                    mdBuilder.append("Exported on: ${ZonedDateTime.now().format(DateTimeFormatter.RFC_1123_DATE_TIME)}\n\n")
-                    mdBuilder.append("---\n\n")
-
-                    for (entry in entries) {
-                        mdBuilder.append("## ${entry.displayTitle}\n\n")
-                        mdBuilder.append("**Date:** ${entry.createdAt}\n")
-                        if (entry.mood != null) mdBuilder.append("**Mood:** ${entry.mood}\n")
-                        if (entry.tags.isNotEmpty()) mdBuilder.append("**Tags:** ${entry.tags.joinToString(", ")}\n")
-                        if (!entry.location.isNullOrBlank()) mdBuilder.append("**Location:** ${entry.location}\n")
-                        mdBuilder.append("\n${entry.content}\n\n")
-                        mdBuilder.append("---\n\n")
-                    }
-                    file.writeText(mdBuilder.toString(), Charsets.UTF_8)
+                    file.writeText(buildMarkdown(entries), Charsets.UTF_8)
                     Result.success(file)
                 }
             }
@@ -67,6 +53,43 @@ class ExportService(
             e.printStackTrace()
             Result.failure(e)
         }
+    }
+
+    suspend fun exportEntry(entry: JournalEntry): Result<File> = withContext(Dispatchers.IO) {
+        try {
+            val exportDir = File(context.cacheDir, "exports").apply { if (!exists()) mkdirs() }
+            val safeTitle = entry.displayTitle
+                .replace(Regex("[^a-zA-Z0-9-_ ]"), "")
+                .trim()
+                .take(40)
+                .ifBlank { "entry" }
+                .replace(' ', '-')
+            val file = File(exportDir, "trove-$safeTitle.md")
+            file.writeText(buildMarkdown(listOf(entry), single = true), Charsets.UTF_8)
+            Result.success(file)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            Result.failure(e)
+        }
+    }
+
+    private fun buildMarkdown(entries: List<JournalEntry>, single: Boolean = false): String {
+        val md = StringBuilder()
+        if (!single) {
+            md.append("# Trove Journal\n\n")
+            md.append("Exported ${ZonedDateTime.now().format(DateTimeFormatter.RFC_1123_DATE_TIME)}\n\n")
+            md.append("---\n\n")
+        }
+        for (entry in entries) {
+            md.append("# ${entry.displayTitle}\n\n")
+            md.append("**Date:** ${entry.createdAt}\n")
+            if (entry.mood != null) md.append("**Mood:** ${entry.mood}\n")
+            if (entry.tags.isNotEmpty()) md.append("**Tags:** ${entry.tags.joinToString(", ")}\n")
+            if (!entry.location.isNullOrBlank()) md.append("**Location:** ${entry.location}\n")
+            md.append("\n${entry.content}\n\n")
+            if (!single) md.append("---\n\n")
+        }
+        return md.toString()
     }
 
     fun shareExportedFile(file: File) {
@@ -88,7 +111,7 @@ class ExportService(
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
-        val chooser = Intent.createChooser(intent, "Export Trove Journal").apply {
+        val chooser = Intent.createChooser(intent, "Export from Trove").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
